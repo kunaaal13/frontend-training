@@ -194,7 +194,10 @@ class EventEmitter {
     if (!list || list.length === 0) return false
 
     for (const entry of [...list]) {
-      if (entry.once) this.off(type, entry.fn)   // remove BEFORE calling
+      if (entry.once) {
+        const i = list.indexOf(entry)            // by ENTRY, not by fn — see 2.3
+        if (i !== -1) list.splice(i, 1)          // remove BEFORE calling
+      }
       entry.fn.apply(this, args)
     }
     return true
