@@ -43,11 +43,24 @@ you can code quickly.
    optimistic updates and rollback, offset vs cursor vs infinite, prefetching,
    skeleton screens, Core Web Vitals and what moves each, bundle splitting,
    image strategy, and instrumentation.
+4. [Application-Level Architecture](./concepts/04-application-level-architecture.md)
+   — the step up from widgets to whole applications: server vs client vs URL
+   state and which store belongs where, the five caching layers and their
+   invalidation, a real-time transport decision table, the four levels of
+   offline and the mutation queue, retry policy as a product decision, feature
+   flags and progressive rollout, front-end observability, module boundaries and
+   the micro-frontend trade-off, and how to scope all of it to 45 minutes.
 
 ## Then
 
 [`problems.md`](./problems.md) — the 12 BFE design questions, ordered smallest
 scope to largest, each with what the interviewer is really probing.
+
+[`extra-problems.md`](./extra-problems.md) — ten application-level designs BFE
+does not cover: an in-memory filesystem, a coding judge, a maker-checker flow, a
+collaborative editor, a notification centre, a resumable uploader, an analytics
+SDK, a design system, a live dashboard, and an i18n system. Written for this repo,
+with requirements, what the interviewer probes, and where it gets hard.
 
 ## Gate
 

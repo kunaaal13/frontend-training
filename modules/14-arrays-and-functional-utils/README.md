@@ -30,10 +30,20 @@ the arity check for `reduce`'s initial value.
 3. [Functional Utilities](./concepts/03-functional-utilities.md)
    — the lodash toolbox, Fisher–Yates with a uniformity proof, in-place
    reordering by cycle following, the two-pointer patterns, set operations.
+4. [Lazy Evaluation and Transducers](./concepts/04-lazy-evaluation-and-transducers.md)
+   — the allocation cost of an eager pipeline, laziness with generators, early
+   termination and closing the source, iterator helpers, transducers as composed
+   reducing functions, Welford single-pass aggregation, and when none of it pays
+   off.
 
 ## Then
 
 [`problems.md`](./problems.md) — 13 coding problems, 10 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 7 more with no BFE equivalent:
+grapheme-safe string chunking, deep filter and count, single-pass statistics,
+iterative `flattenDepth`, a lazy pipeline over infinite sources, multi-key and
+natural `orderBy`, and the `*By` set operations with a complexity note.
 
 ## Gate
 

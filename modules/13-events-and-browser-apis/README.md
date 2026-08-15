@@ -31,10 +31,20 @@ structure is the core of every client-side router.
    `localStorage` with expiry, the `storage` event, the History API and the
    history data structure, `URL`/`URLSearchParams` and their encoding rules,
    `BroadcastChannel` and `MessageChannel` RPC.
+4. [Observers and Cross-Context](./concepts/04-observers-and-cross-context.md)
+   — visibility versus focus and the lifecycle events that actually fire,
+   pointer events versus mouse and touch, pointer capture and `touch-action`,
+   the composed path and shadow-DOM retargeting, and the five cross-context
+   channels compared.
 
 ## Then
 
 [`problems.md`](./problems.md) — 7 coding problems, no quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 7 more with no BFE equivalent: a
+wildcard event bus, cross-tab state sync and leader election, pointer-event drag
+reordering, a keyboard shortcut manager, a portal- and shadow-safe outside-click
+detector, and a visibility-aware poller.
 
 ## Gate
 

@@ -30,10 +30,20 @@ them once, here, where you can see the tree in a browser inspector.
    — right-to-left matching, specificity, generating a unique selector with
    `CSS.escape`, `:scope`, shadow DOM and `composedPath()`, and the
    jQuery-style chainable wrapper.
+4. [DOM Mutation and Observation](./concepts/04-dom-mutation-and-observation.md)
+   — the pixel pipeline, layout thrashing and read/write batching,
+   `DocumentFragment` and off-DOM construction, `MutationObserver` (options,
+   records, microtask timing, `takeRecords`), `IntersectionObserver` and
+   `ResizeObserver`, and DOM diffing as the problem underneath all of it.
 
 ## Then
 
 [`problems.md`](./problems.md) — 8 coding problems, no quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 7 more with no BFE equivalent:
+polyfilling `getElementsByClassName` and a hierarchical selector, computed-colour
+search, JSON → DOM rendering, keyed tree diffing, lowest common ancestor, and DOM
+serialisation round-tripping.
 
 ## Gate
 
