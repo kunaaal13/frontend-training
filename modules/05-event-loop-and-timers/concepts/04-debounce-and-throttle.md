@@ -532,6 +532,9 @@ result yet.
 
 ## Next
 
-[`problems.md`](../problems.md) — nine coding problems and seven quizzes, in a
-difficulty ramp. Then the gate: debounce with both edges, plus a working fake
-timer.
+[5. Scheduling and animation](./05-scheduling-and-animation.md) — drift-free
+clocks, animation sequencing, yielding to the browser, and rAF throttling.
+
+Then [`problems.md`](../problems.md) — nine coding problems and seven quizzes, in
+a difficulty ramp — and [`extra-problems.md`](../extra-problems.md). Then the
+gate: debounce with both edges, plus a working fake timer.

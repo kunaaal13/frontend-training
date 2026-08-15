@@ -555,5 +555,10 @@ happening.
 
 ## Next
 
-[`problems.md`](../problems.md) — nine problems, ending with the module gate: a
-concurrency-limited task queue with cancellation, from a blank file.
+[4. Resilience patterns](./04-resilience-patterns.md) — interceptors, caching
+with in-flight dedup, batching, priority queues, mutexes, circuit breakers, and
+dependency graphs.
+
+Then [`problems.md`](../problems.md) — nine problems, ending with the module
+gate: a concurrency-limited task queue with cancellation, from a blank file — and
+[`extra-problems.md`](../extra-problems.md), eleven more.

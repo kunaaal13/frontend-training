@@ -29,10 +29,17 @@ the machinery in these three files.
    — generators + promises, what `await` really does, the historical tick change,
    `return` vs `return await`, sequential vs concurrent, `for await...of`,
    top-level await, and three full ordering traces.
+4. [Promise Utilities](./concepts/04-promise-utilities.md)
+   — the explicit-construction antipattern, deferreds and
+   `Promise.withResolvers()`, `promisify` for multi-value and non-error-first
+   callbacks, what a timeout does and does not stop, why progression was cut
+   from the spec, bounded-concurrency combinators, and the two settle guards.
 
 ## Then
 
 [`problems.md`](./problems.md) — 7 coding problems, 14 quizzes.
+Then [`extra-problems.md`](./extra-problems.md) — 6 problems with no BFE
+equivalent, built on concept 4.
 
 ## Gate
 

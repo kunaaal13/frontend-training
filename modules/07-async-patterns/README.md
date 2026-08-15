@@ -30,10 +30,17 @@ always cancellation.
 3. [Real-World Async](./concepts/03-real-world-async.md)
    — retry with exponential backoff and jitter, timeouts, request deduplication,
    paginated APIs, the stale-response race condition, stale-while-revalidate.
+4. [Resilience Patterns](./concepts/04-resilience-patterns.md)
+   — interceptor chains, the two caches (values and in-flight promises),
+   request batching, priority queues and queue jumping, fair async mutexes and
+   semaphores, the circuit-breaker state machine, topological scheduling of a
+   dependency graph, and how the layers stack.
 
 ## Then
 
 [`problems.md`](./problems.md) — 9 coding problems, no quiz set.
+Then [`extra-problems.md`](./extra-problems.md) — 11 problems with no BFE
+equivalent, built on concept 4.
 
 ## Gate
 

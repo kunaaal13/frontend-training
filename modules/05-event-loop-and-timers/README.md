@@ -33,10 +33,17 @@ getting the model exact once pays for itself in modules 06, 07, 19, and 20.
 4. [Debounce and Throttle](./concepts/04-debounce-and-throttle.md)
    — both from scratch, with `leading`/`trailing`, `cancel`/`flush`, timeline
    diagrams, and the subtle bugs.
+5. [Scheduling and Animation](./concepts/05-scheduling-and-animation.md)
+   — drift-free clocks and absolute deadlines, which clock to use, recovering
+   from a hidden tab, sequencing and cancelling animations, yielding to the
+   browser, priority scheduling, idle-until-urgent, and `requestAnimationFrame`
+   throttling versus time throttling.
 
 ## Then
 
 [`problems.md`](./problems.md) — 9 coding problems, 7 quizzes.
+Then [`extra-problems.md`](./extra-problems.md) — 6 problems with no BFE
+equivalent, built on concept 5.
 
 ## Gate
 

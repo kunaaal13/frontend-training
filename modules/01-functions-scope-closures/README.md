@@ -18,10 +18,17 @@ fuzzy, modules 05–07 and 20 will be memorisation instead of understanding.
 3. [Function Internals](./concepts/03-function-internals.md)
    — `fn.length`, currying, placeholders, partial application, memoisation,
    composition, middleware.
+4. [Function Decorators](./concepts/04-function-decorators.md)
+   — the wrapper pattern in general: what every decorator must preserve
+   (`this`, arguments, return value, arity, name), latches and counters and
+   cursors, rolling-window rate limiting, construction detection with
+   `new.target`, error channels, and why decorator order is not commutative.
 
 ## Then
 
 [`problems.md`](./problems.md) — 11 coding problems, 23 quizzes.
+Then [`extra-problems.md`](./extra-problems.md) — 8 problems with no BFE
+equivalent, built on concept 4.
 
 ## Gate
 

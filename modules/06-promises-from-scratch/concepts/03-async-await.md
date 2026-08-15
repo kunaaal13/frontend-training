@@ -683,5 +683,10 @@ bare promise costs an extra tick. **3** — roughly 900ms then roughly 300ms. **
 
 ## Next
 
-[`problems.md`](../problems.md) — seven coding problems and fourteen quizzes.
-Then the gate: `MyPromise` passing the Promises/A+ suite.
+[4. Promise utilities](./04-promise-utilities.md) — deferreds, `promisify`
+variants, timeouts, why progression was dropped, and bounded-concurrency
+combinators.
+
+Then [`problems.md`](../problems.md) — seven coding problems and fourteen
+quizzes — and [`extra-problems.md`](../extra-problems.md). Then the gate:
+`MyPromise` passing the Promises/A+ suite.

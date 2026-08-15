@@ -317,5 +317,7 @@ normal middleware — arity as a type tag. Ugly, real, and asked about.
 
 ## Next
 
-Go do the problems: [`../problems.md`](../problems.md). Then module
+[4. Function decorators: what every wrapper must preserve](./04-function-decorators.md).
+Then the problems: [`../problems.md`](../problems.md) and
+[`../extra-problems.md`](../extra-problems.md), then module
 [02 — `this` and binding](../../02-this-and-binding/).
