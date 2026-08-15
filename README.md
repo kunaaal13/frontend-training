@@ -1,7 +1,7 @@
 # Frontend Training
 
 A structured path through JavaScript, TypeScript, and React internals, built
-around every problem on [bigfrontend.dev](https://bigfrontend.dev) — 707 items,
+around every problem on [bigfrontend.dev](https://bigfrontend.dev) — 706 items,
 read and sorted into 24 modules.
 
 The rule for every module: **learn the concept, then solve the problems.** Never
@@ -103,7 +103,7 @@ day and drains the algorithm backlog without giving it a dead week of its own.
 6. **Write knowledge answers before reading them.** Reading builds recognition.
    Interviews test recall.
 
-Do not chase the number 707. Two hundred items solved three times with
+Do not chase the number 706. Two hundred items solved three times with
 spec-level understanding beats seven hundred solved once.
 
 ---

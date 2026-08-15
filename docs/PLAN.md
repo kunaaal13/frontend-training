@@ -9,13 +9,13 @@ Every problem on bigfrontend.dev, read and assigned to a module.
 | `/problem` — JS coding | 179 | modules 01–19, 22 |
 | `/quiz` — JS quiz | 135 | modules 01–14, 17 |
 | `/react` — React coding | 16 | module 20 |
-| `/react-quiz` — React quiz | 31 | module 20 |
+| `/react-quiz` — React quiz | 30 | module 20 |
 | `/typescript` — type puzzles | 62 | module 21 |
 | `/css` — CSS questions | 24 | module 22 |
 | `/design` — system design | 12 | module 23 |
 | `/question` — interview questions | 173 | module 24 |
 | `/quickcode75` — complexity drill | 75 | module 15 (companion drill) |
-| **Total** | **707** | |
+| **Total** | **706** | |
 
 Difficulty split on `/problem`: 47 easy, 120 medium, 12 hard.
 
@@ -27,7 +27,7 @@ Three things that shaped the module order:
    semantics (what does the spec actually do) or re-implementing a platform or
    library primitive (`Promise`, `JSON`, lodash, Virtual DOM, RxJS). Pure
    algorithm problems are the minority and are mostly easy tier.
-2. **`/react-quiz` is scheduling internals, not React trivia.** Twelve of its 31
+2. **`/react-quiz` is scheduling internals, not React trivia.** Twelve of its 30
    items are render/effect ordering. It is the same skill as JS microtask
    ordering, applied to Fiber. It belongs right after the async modules, not at
    the end.
@@ -62,7 +62,7 @@ before it.
 | 17 | strings-and-parsing | 22 | 3 | — |
 | 18 | virtual-dom | 7 | — | — |
 | 19 | observables-and-reactive | 6 | — | — |
-| 20 | react-internals | — | — | 16 coding + 31 quiz |
+| 20 | react-internals | — | — | 16 coding + 30 quiz |
 | 21 | typescript-type-level | — | — | 62 puzzles |
 | 22 | css-layout | 2 | — | 24 CSS |
 | 23 | system-design | — | — | 12 designs |
@@ -154,5 +154,5 @@ its gate cold, from a blank file, no reference:
 
 ## The trap
 
-Do not chase 707. Two hundred items solved three times with spec-level
+Do not chase 706. Two hundred items solved three times with spec-level
 understanding beats seven hundred solved once. Interviews ask variants.

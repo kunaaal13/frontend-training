@@ -20,7 +20,7 @@ That second pass is where the learning actually sticks.
 | 06 | promises-from-scratch | ☐ | ☐ 0/7 | ☐ |
 | 07 | async-patterns | ☐ | ☐ 0/9 | ☐ |
 | 08 | iterators-and-generators | ☐ | ☐ 0/1 | ☐ |
-| 20 | react-internals (quiz half) | ☐ | ☐ 0/31 | ☐ |
+| 20 | react-internals (quiz half) | ☐ | ☐ 0/30 | ☐ |
 | 09 | objects-and-prototypes | ☐ | ☐ 0/8 | ☐ |
 | 10 | proxy-and-metaprogramming | ☐ | ☐ 0/2 | ☐ |
 | 11 | serialization-and-deep-ops | ☐ | ☐ 0/7 | ☐ |
@@ -43,7 +43,7 @@ That second pass is where the learning actually sticks.
 | Set | Done |
 | --- | --- |
 | JS quiz (135) | 0 |
-| React quiz (31) | 0 |
+| React quiz (30) | 0 |
 | TypeScript puzzles (62) | 0 |
 | CSS questions (24) | 0 |
 
