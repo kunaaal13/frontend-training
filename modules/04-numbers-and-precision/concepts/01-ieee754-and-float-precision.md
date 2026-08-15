@@ -271,7 +271,7 @@ JSON.parse('{"id": "9007199254740993"}').id // '9007199254740993' ← keep it a 
 | | checks |
 | --- | --- |
 | `Number.isInteger(x)` | is a Number and has no fractional part |
-| `Number.isSafeInteger(x)` | `isInteger` **and** `|x| <= 2^53 - 1` |
+| `Number.isSafeInteger(x)` | `isInteger` **and** `Math.abs(x) <= 2^53 - 1` |
 | `Number.isFinite(x)` | is a Number and is not `NaN`/`±Infinity` — **no coercion** |
 | `isFinite(x)` (global) | coerces first — `isFinite('42')` is `true` |
 | `Number.isNaN(x)` | is exactly the `NaN` value — no coercion |

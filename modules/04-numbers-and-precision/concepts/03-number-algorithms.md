@@ -163,12 +163,22 @@ large numbers:
 function isqrtBig(n) {
   if (n < 0n) throw new RangeError('negative')
   if (n < 2n) return n
-  let g = n, prev = 0n
-  while (g !== prev) { prev = g; g = (g + n / g) / 2n }   // BigInt division truncates
-  return g * g > n ? g - 1n : g                          // fix the truncation undershoot
+  let x = n
+  let y = (x + 1n) / 2n                  // BigInt division truncates toward zero
+  while (y < x) { x = y; y = (x + n / x) / 2n }
+  return x
 }
 isqrtBig(10n ** 40n)   // 100000000000000000000n
+isqrtBig(10n)          // 3n
 ```
+
+**The loop condition is the whole problem.** The obvious
+`while (g !== prev)` version **hangs**: with truncating integer division the
+iteration can settle into a 2-cycle, alternating between `k` and `k + 1` forever.
+Driving it by `y < x` — "keep going only while the estimate is still *decreasing*"
+— terminates because the sequence is monotonically decreasing until it stops,
+and `x` is left holding the floor of the true root. Try the naive version on
+`isqrtBig(10n)` if you want to watch a tab freeze.
 
 > BFE problem [#103 implement `Math.sqrt()`](https://bigfrontend.dev/problem/103) ·
 > [MDN — `Math.sqrt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/sqrt)
@@ -399,15 +409,18 @@ one of those is the standard bug.
 
 ```js
 const clzBad = (x) => 31 - Math.floor(Math.log2(x >>> 0))
-clzBad(1)                  // 31   ✓
-clzBad(0)                  // Infinity  ✗ — log2(0) is -Infinity
-clzBad(2 ** 29)            // may be off by one for some inputs — Math.log2 is not
-                           //   required to be exactly correct for powers of two
+clzBad(1)         // 31        ✓
+clzBad(2 ** 29)   // 2         ✓ in V8 today
+clzBad(0)         // Infinity  ✗ — log2(0) is -Infinity, and 31 - Infinity is -Infinity
 ```
 
-Floating-point logarithms are not exact, so a value like `2**29` can produce
-`28.999999999999996`, and `Math.floor` then returns the wrong bucket. Never
-derive a bit position from a logarithm.
+Two reasons not to ship it. The obvious one is `x === 0`, which needs a special
+case anyway. The subtle one is that the spec describes `Math.log2` as
+**implementation-approximated** — engines are free to return a slightly different
+double, and nothing guarantees `Math.log2(2**29)` is exactly `29` on every
+platform. If it ever returns `28.999999999999996`, `Math.floor` drops you into
+the wrong bucket and the bug is invisible until it isn't. Never derive an exact
+bit position from a floating-point logarithm; use the shift or the binary search.
 
 > BFE problem [#172 implement `Math.clz32()`](https://bigfrontend.dev/problem/172) ·
 > [MDN — `Math.clz32`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/clz32)
@@ -974,10 +987,12 @@ console.log(new Intl.NumberFormat('de-DE').format(1234.5678))
    through n = 70 and wrong from n = 71 — eight terms *before* `MAX_SAFE_INTEGER`
    would have bitten, because the error comes from `√5` being irrational, not from
    integer overflow.
-6. `'1,234.5,678'` (the naive regex groups the fraction too), `'1,234.5678'` (the
-   fixed version), `'1.234,5678'` (German: dot groups, comma decimates). The third
-   line is the argument for `Intl` over any hand-rolled formatter you will ever
-   write.
+6. `'1,234.5,678'` (the naive regex grouped the fraction too), `'1,234.5678'`
+   (the fixed version), and `'1.234,568'` — German uses `.` for grouping and `,`
+   for the decimal point, **and** `Intl.NumberFormat` defaults to
+   `maximumFractionDigits: 3`, so it rounded `.5678` to `.568`. Both surprises in
+   one line: the locale conventions you would never have hand-rolled, and a
+   default you have to set explicitly when you want all the digits.
 
 ---
 

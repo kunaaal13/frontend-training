@@ -184,7 +184,7 @@ console.log(spy + '')      // valueOf   → '42'          (hint "default" → nu
 console.log(spy * 1)       // valueOf   → 42            (hint "number")
 console.log(+spy)          // valueOf   → 42            (hint "number")
 console.log(spy == 42)     // valueOf   → true          (hint "default" → number)
-console.log({ ...{}, [spy]: 1 })  // toString → { 'forty-two': 1 }  (property keys use ToPropertyKey → hint "string")
+console.log({ [spy]: 1 })  // toString → { 'forty-two': 1 }  (property keys run ToPropertyKey → hint "string")
 ```
 
 Now remove `valueOf` and watch the fallback:
@@ -732,7 +732,7 @@ Coercion isn't confined to `+` and `==`. These all invoke it:
 | `JSON.stringify(x)` | calls `x.toJSON()` if present; drops functions/undefined/symbols |
 | `String(x)`, `Number(x)`, `Boolean(x)` | the explicit forms |
 | `parseInt(x)` | `ToString(x)` first, then prefix parse |
-| Bitwise `x | 0`, `x >>> 0` | `ToInt32` / `ToUint32` — module 04 |
+| Bitwise `x \| 0`, `x >>> 0` | `ToInt32` / `ToUint32` — module 04 |
 
 The property-key one catches people:
 
