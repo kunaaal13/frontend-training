@@ -245,7 +245,7 @@ consistency, and incremental clustering of anything.
 after construction, and — for the interesting variant — **drops the oldest entry
 when it overflows** rather than growing or throwing.
 
-An array plus `push`/`shift` fails twice: `shift` is `Θ(n)` (module 16 §1.2), and
+An array plus `push`/`shift` fails twice: `shift` is `Θ(n)` (concept 1 §1.3), and
 the array grows without bound.
 
 ### The idea: two indices that wrap
@@ -441,7 +441,7 @@ exists; do not write it.
 value alongside a structure so a query becomes `Θ(1)` — is the same technique
 behind order-statistic trees (each node stores its subtree size), interval trees
 (each node stores its subtree's maximum endpoint), and the cached top-k on a trie
-node from §4.9. Recognising it as a technique rather than a trick is the point.
+node from concept 4 §4.9. Recognising it as a technique rather than a trick is the point.
 
 ---
 
@@ -510,7 +510,7 @@ nextGreater([1, 2, 3])            // [2, 3, -1]
 **Why it is `Θ(n)` despite the inner `while`.** Every index is pushed exactly once
 and popped at most once. The total number of pops across the whole run is at most
 `n`, so the inner loop's *total* work is `Θ(n)` — the same amortised argument as
-the two-stack queue in §1.4. Being able to say that is what the problem tests;
+the two-stack queue in concept 1 §1.4. Being able to say that is what the problem tests;
 seeing the nested loop and guessing `Θ(n²)` is the failure.
 
 ### The four directions

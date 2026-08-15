@@ -32,11 +32,20 @@ internals) because both consume what you build here.
    — `WeakMap`/`WeakSet` semantics, three ways to do private state compared,
    caches that don't leak, `WeakRef` and `FinalizationRegistry` and why you
    don't want them, and how garbage collection actually decides.
+4. [Reactive Proxies in Practice](./concepts/04-reactive-proxies-in-practice.md)
+   — why one `push` fires two traps and how to collapse them, the invariants that
+   throw from the engine rather than your handler, read-only and path-recording
+   membranes, mutations as invertible commands for undo/redo, and what a proxy
+   costs on a hot path.
 
 ## Then
 
 [`problems.md`](./problems.md) — 2 coding problems, 6 invented exercises,
 2 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 5 problems with no BFE equivalent:
+an observable array, a deep read-only proxy, an undo/redo store, a write-only
+auto-vivifying object, and a path-recording membrane.
 
 ## Gate
 

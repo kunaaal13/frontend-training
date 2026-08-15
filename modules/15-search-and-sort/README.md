@@ -30,11 +30,21 @@ in an interview than any single algorithm in the file.
    — six algorithms traced on the same input, the stability/space table,
    Lomuto vs Hoare, quickselect, heap-based top-k, counting and radix sort, and
    what V8's `Array#sort` actually runs.
+4. [Selection and Streaming](./concepts/04-selection-and-streaming.md)
+   — order statistics versus a full sort, quickselect and the worst case you must
+   state, the two-heap running median, reservoir sampling with the telescoping
+   probability argument, top-k over an unbounded stream with a bounded heap, and
+   a decision table for sort vs heap vs quickselect vs counting.
 
 ## Then
 
 [`problems.md`](./problems.md) — 16 coding problems, plus the QuickCode 75
 complexity drill running three a day alongside.
+
+[`extra-problems.md`](./extra-problems.md) — 8 more that BFE does not cover:
+matrix search, peak finding, rotated arrays with duplicates, k-th smallest in a
+sorted matrix, the missing positive, merging k lists, inversion counting, and the
+running median.
 
 ## Gate
 

@@ -34,10 +34,24 @@ null markers — rather than on the idea.
    — hash maps from the inside, `Map` vs `Object` vs `Set` vs `WeakMap`, the
    `Θ(1)` LRU cache with full pointer diagrams, LFU, the eviction-policy
    conversation, interval sweeps, and frequency-map patterns.
+4. [Tries and Text Indexes](./concepts/04-tries-and-text-indexes.md)
+   — the prefix tree and why a hash map cannot answer a prefix query, node shape
+   and its memory cost, insert/search/startsWith and a delete that prunes,
+   compressed tries, autocomplete ranking, the inverted index with postings
+   intersection, and both kinds of fuzzy matching.
+5. [Advanced Structures](./concepts/05-advanced-structures.md)
+   — disjoint set union with path compression and union by rank, ring buffers,
+   the min/max stack augmentation, monotonic stacks and deques with a traced
+   next-greater walk, and bloom filters.
 
 ## Then
 
 [`problems.md`](./problems.md) — 12 coding problems.
+
+[`extra-problems.md`](./extra-problems.md) — 12 more that BFE does not cover,
+including the trie, autocomplete, an inverted-index search engine, fuzzy find,
+LFU, ring buffers and union-find. BFE has no trie problem at all, which is the
+largest hole in the coding set.
 
 ## Gate
 

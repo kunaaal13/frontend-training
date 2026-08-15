@@ -28,10 +28,19 @@ whiteboard; microtask ordering you either know or you don't, so async went first
 3. [Object Utilities from Scratch](./concepts/03-object-utilities.md)
    — `Object.assign`, `completeAssign`, `_.get`/`_.set`, `Object.groupBy`, an
    immutability DSL, how Immer's `produce` works, how `jest.spyOn` works.
+4. [Deep Object Operations](./concepts/04-deep-object-operations.md)
+   — the one recursion behind merge, freeze, flatten, pick/omit and diff; the six
+   policy decisions every deep operation must declare; why freeze is shallower
+   than it looks; path parsing and the dotted-key ambiguity; parent-id rows to a
+   tree in linear time, with orphans and cycles reported.
 
 ## Then
 
 [`problems.md`](./problems.md) — 8 coding problems, 11 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 8 problems with no BFE equivalent:
+deep merge, deep freeze, flatten/unflatten, deep pick/omit, structural diff,
+aggregation by key, the lodash `filter` overloads, and records to a rendered tree.
 
 ## Gate
 

@@ -30,10 +30,19 @@ operator precedence. Module 17 then removes both of those training wheels.
 3. [Encoding](./concepts/03-encoding.md)
    — bytes, code units, code points and graphemes; UTF-8 and UTF-16 layouts;
    base64 bit packing; `TextEncoder`/`TextDecoder`; base64url and normalisation.
+4. [Cycles, Escaping, and Formats](./concepts/04-cycles-escaping-and-formats.md)
+   — reference-pointer cycle encoding and restoration versus `structuredClone`;
+   contextual escaping as a security control rather than a formatting one;
+   deterministic stringification for hashing and cache keys; and a hand-rolled
+   binary format measured against JSON, before and after gzip.
 
 ## Then
 
 [`problems.md`](./problems.md) — 7 coding problems, 2 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 6 problems with no BFE equivalent:
+decycle/retrocycle, HTML entity encode and decode, stable stringify, JSON to HTML
+and back, and a binary serialisation format you measure.
 
 ## Gate
 

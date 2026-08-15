@@ -29,10 +29,18 @@ Suspension and resumption of work is the same idea Fiber is built on.
 3. [Async Iteration](./concepts/03-async-iteration.md)
    — `Symbol.asyncIterator`, async generators, `for await...of`, paginated APIs
    as async iterables, streams, backpressure, cleanup.
+4. [Streams and Backpressure](./concepts/04-streams-and-backpressure.md)
+   — push versus pull consumers, a readable stream built from two queues, high
+   water marks and the drain contract, chunking and buffering, resumable cursors,
+   and how `ReadableStream`/`WritableStream`/`TransformStream` map onto all of it.
 
 ## Then
 
 [`problems.md`](./problems.md) — 1 coding problem, 8 extra exercises, 9 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 5 problems with no BFE equivalent:
+a peek/pushback iterator, a backpressured readable stream, an async chunker,
+`zip`/`zipLongest`, and a resumable paginated iterator.
 
 ## Gate
 

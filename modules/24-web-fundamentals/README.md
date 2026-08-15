@@ -58,11 +58,24 @@ outright.
    and the five leak shapes, error tracking and source maps, testing levels,
    CSR/SSR/SSG/ISR/streaming compared, micro-frontends, and the classic design
    patterns with runnable examples.
+4. [Platform and Delivery](./concepts/04-platform-and-delivery.md)
+   — the critical rendering path as a waterfall (what blocks first paint and what
+   only looks like it does, and why the preload scanner matters), resource hints
+   compared in one table, font loading and the FOIT/FOUT trade with the
+   metric-matched fallback that removes the shift, the accessibility tree — how
+   it is computed from the DOM and CSS, the name-computation precedence order,
+   and what ARIA actually changes — and the whole rendering spectrum from CSR to
+   React Server Components as one table with the trade each makes.
 
 ## Then
 
 [`problems.md`](./problems.md) — all 173 questions, grouped by theme, with a note
 on why each group matters and where its answers live.
+
+[`extra-problems.md`](./extra-problems.md) — 56 more questions the BFE list does
+not cover, written for this repo: rendering and the critical path, the JavaScript
+engine and runtime, modern platform APIs, build and delivery, testing and quality,
+and accessibility. Same method, two a day, and they add about four weeks.
 
 ## Gate
 
