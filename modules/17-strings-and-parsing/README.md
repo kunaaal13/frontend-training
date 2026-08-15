@@ -43,10 +43,19 @@ Two ideas here pay rent for the rest of your career:
    — the pipeline, a hand-written tokenizer with positions and errors, grammars
    and precedence, recursive descent, shunting-yard, AST evaluation, then HTML
    extraction, template interpolation, CSS class uglification, and JSON.
+4. [Text Processing in Practice](./concepts/04-text-processing-in-practice.md)
+   — contextual escaping and the attack each escape prevents, regex-driven vs
+   character-driven tokenizers and where each breaks, error recovery and why a
+   real HTML parser never fails, the LCS table drawn out and used for diffing,
+   and compiling a template once versus reparsing per render.
 
 ## Then
 
 [`problems.md`](./problems.md) — 22 coding problems, 3 quizzes.
+
+[`extra-problems.md`](./extra-problems.md) — 8 more that BFE does not cover: HTML
+entity encoding, an HTML-to-JSON parser, a glob matcher written without regex, LCS
+diffing, a block template engine, a CSV parser, a boolean query AST, and word wrap.
 
 ## Gate
 

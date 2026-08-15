@@ -33,11 +33,20 @@ module makes you build the hooks that ride on top of it.
 3. [Effects, Timing, and Suspense](./concepts/03-effects-timing-and-suspense.md)
    — the exact ordered timeline of one update, cleanup ordering, paint boundaries,
    Suspense mechanics, transitions, error boundaries.
+4. [Custom Hook Design](./concepts/04-custom-hook-design.md)
+   — the rules a reusable hook owes the server renderer, StrictMode, the
+   concurrent scheduler and its callers: SSR safety, stable identities, the
+   ref-latest pattern, cleanup, tuple vs object returns, the shared-registry
+   pattern for singletons, and ref vs state vs external store.
 
 ## Then
 
-[`problems.md`](./problems.md) — 31 React quizzes (render and effect timing) and
+[`problems.md`](./problems.md) — 30 React quizzes (render and effect timing) and
 16 React coding problems (custom hooks).
+
+[`extra-problems.md`](./extra-problems.md) — 15 more hooks and components that BFE
+does not cover, including `useWhyDidYouUpdate`, `useOnScreen`, `useAsync`,
+`useMediaQuery`, `useLockedBody`, and an impression tracker.
 
 ## Gate
 
