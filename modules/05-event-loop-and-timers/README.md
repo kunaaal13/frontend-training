@@ -42,8 +42,8 @@ getting the model exact once pays for itself in modules 06, 07, 19, and 20.
 ## Then
 
 [`problems.md`](./problems.md) — 9 coding problems, 7 quizzes.
-Then [`extra-problems.md`](./extra-problems.md) — 6 problems with no BFE
-equivalent, built on concept 5.
+Then [`extra-problems.md`](./extra-problems.md) — 11 problems with no BFE
+equivalent, built on concepts 4–5.
 
 ## Gate
 

@@ -417,6 +417,317 @@ and the symmetry catches most of the bugs before you run it.
 
 ---
 
+### 7. Remove a cycle from an object — `function removeCycle(obj): void`
+
+**Difficulty:** medium  ·  **Tests:** cycle detection with a `WeakSet`, and lossy destruction versus lossless encoding
+
+Given an object graph that contains a circular reference, **break** the cycle so
+the result can go through `JSON.stringify` — deleting the back-edge rather than
+encoding it. Then contrast this with problem 1: this is the *destructive* answer,
+and knowing why it loses information is the point.
+
+```js
+function removeCycle(obj)          // mutates obj in place
+function getCircularReplacer()     // → a JSON.stringify replacer that drops seen refs
+```
+
+```js
+const a = { v: 10 }, b = { v: 20 }, c = { v: 30 }
+a.next = b; b.next = c; c.next = a          // 10 → 20 → 30 → 10 …
+
+removeCycle(a)
+a  // { v: 10, next: { v: 20, next: { v: 30 } } }   ← c.next deleted
+
+JSON.stringify(a2, getCircularReplacer())   // the same, without mutating a2
+```
+
+**Watch:**
+
+- A `WeakSet` of **seen object references** is the whole mechanism: on re-entry,
+  the reference has been seen, so you `delete` the key that points back to it.
+  Seed the set with the root so a direct `obj.self = obj` is caught.
+- Guard `typeof v === 'object' && v !== null`. `typeof null` is `'object'`, and
+  `WeakSet.prototype.add(null)` **throws** — a naive version omits the null check and
+  crashes on any `null`-valued property.
+- **This deletes *every* repeated reference, not only back-edges.** A `WeakSet`
+  cannot tell a cycle from an honestly shared sub-object (a DAG), so a legitimate
+  `{ left: shared, right: shared }` loses `right` — silent data loss. That is the
+  exact half-answer problem 1's decycler exists to avoid.
+- It **mutates in place**. If the caller still needs the original graph, clone
+  first — and cloning a cyclic graph is `structuredClone`, not
+  `JSON.parse(JSON.stringify(...))`.
+- Arrays: `delete arr[i]` leaves a **hole**, not a shortened array. Decide whether
+  that is acceptable or whether you splice.
+- The replacer variant returns `undefined` for a seen object, which drops the key
+  during stringify — same lossiness, no mutation, and it also can't distinguish a
+  cycle from a share.
+- Compare deliberately with problem 1 (lossless, restorable `$ref` pointers) and
+  with `structuredClone` (preserves cycles *and* sharing). This problem, decycle,
+  and `structuredClone` are three points on one spectrum.
+
+> Hint: a `WeakSet` seeded with the root; recurse own object-valued keys, and when
+> `set.has(child)` is already true, `delete obj[key]` instead of descending.
+
+---
+
+### 8. Immutability helper (`update()` style) — `function update(state, spec): Frozen<T>`
+
+**Difficulty:** hard  ·  **Tests:** command-object recursion, structural sharing, and frozen input/output
+
+Build a small immutability helper in the spirit of React's `immutability-helper`
+`update()`: the input is deep-frozen and can only be changed through this
+function, which returns a new deep-frozen value. A spec object mirrors the shape
+of the state and carries **commands** at the leaves.
+
+```js
+function update(state, spec)
+// commands: _push_ (array), _replace_, _merge_ (object), _transform_ (fn)
+```
+
+```js
+update([1, 2, 3], { _push_: [4, 5] })                 // → [1,2,3,4,5]
+update({ a: { b: { c: 1 } } }, { a: { b: { c: { _replace_: 3 } } } })
+// → { a: { b: { c: 3 } } }
+update({ a: { b: { c: 1 } } }, { a: { b: { _merge_: { e: 5 } } } })
+// → { a: { b: { c: 1, e: 5 } } }
+update({ a: { b: 2 } }, { a: { b: { _transform_: x => x * 2 } } })
+// → { a: { b: 4 } }
+```
+
+**Watch:**
+
+- The spec is walked recursively: at each key, if it is a command
+  (`_push_`/`_replace_`/`_merge_`/`_transform_`) apply it to the target node,
+  otherwise recurse into the child. (React's real library spells these `$push`,
+  `$set`, `$merge`, `$apply` — match whichever the prompt names.)
+- **A naive version clones the entire tree with `JSON.parse(JSON.stringify(state))`,
+  which is wrong on two counts.** First, it silently loses `Date`, `Map`, `Set`,
+  `undefined`, and functions, and throws on cycles. Second — and this is the
+  conceptual point — it destroys **structural sharing**: every untouched subtree
+  gets a brand-new identity, so `next.untouched === prev.untouched` is `false` and
+  React's `===` bail-out re-renders everything. A correct helper copies **only the
+  nodes on the path that changed** and reuses every other reference.
+- Input is deep-frozen, so you cannot mutate it — you must build new nodes. Output
+  must be deep-frozen too (recurse with `Object.freeze`), and freezing is shallow
+  by default so you must walk it.
+- `_transform_` passes the current target value through the function and stores the
+  result; `_merge_` is a shallow object merge at that node; `_push_` appends to an
+  array copy (never `Array.prototype.push` on the original).
+- Numeric spec keys address array indices: `{ 1: { _replace_: 10 } }`.
+- Only one command per node, by the problem's own simplification — but validate
+  and throw on an unknown `_command_` rather than treating it as a child key.
+
+> Hint: `deepFreeze` for input/output, and a recursive `apply(target, spec)` that
+> switches on command keys and otherwise rebuilds `{ ...target, [k]: apply(target[k], spec[k]) }`
+> so unchanged siblings keep their identity.
+
+---
+
+### 9. `extend` polyfill (prototypal inheritance) — `function extend(Super, Sub): void`
+
+**Difficulty:** medium  ·  **Tests:** prototype-chain wiring, static inheritance, and constructor repair
+
+Wire a child constructor to a parent so instances inherit the parent's prototype
+methods and the child's *statics* inherit the parent's statics — the plumbing that
+`class Sub extends Super` desugars to. (This is really module 09 material; it
+leans on the prototype chain from
+[`../09-objects-and-prototypes/`](../09-objects-and-prototypes/), and it is here
+because a faithful clone has to reproduce exactly this wiring.)
+
+```js
+function extend(SuperType, SubType)   // links SubType's chain to SuperType
+```
+
+```js
+function Person() { this.name = 'abc' }
+Person.prototype.walk = function () { return this.name + ' walks' }
+Person.greet = () => 'hi'                       // a static
+
+function Student() { this.name = 'pqr' }
+Student.prototype.study = function () { return 'studying' }
+
+extend(Person, Student)
+const s = new Student()
+s.walk()               // 'pqr walks'   ← inherited instance method
+s.study()              // 'studying'    ← own method preserved
+Student.greet()        // 'hi'          ← inherited static
+s instanceof Person    // true
+```
+
+**Watch:**
+
+- Link the **prototype's prototype**: `Object.setPrototypeOf(Sub.prototype, Super.prototype)`.
+  Do **not** write `Sub.prototype = Object.create(Super.prototype)` — that replaces
+  the child's prototype object and discards any methods (`study` above) already
+  defined on it. Mutating the existing prototype's `[[Prototype]]` keeps them.
+- Prefer `Object.setPrototypeOf` over the deprecated `Sub.prototype.__proto__ = …`,
+  and know the cost: reassigning an object's prototype **deoptimises** it in every
+  engine, which is why the ES6 `extends` keyword sets the chain up at creation
+  time instead.
+- Inherit statics separately: `Object.setPrototypeOf(Sub, Super)`. This mirrors how
+  ES6 classes make a subclass's statics find the parent's.
+- **Repair the constructor**: `Sub.prototype.constructor = Sub`. A commonly-cited
+  ES5 "equivalent" (`Object.setPrototypeOf(Sub.prototype, Sub.prototype)`)
+  is nonsense — it sets an object's prototype to itself; the fix is a plain
+  assignment.
+- This links prototypes **only** — it does **not** chain constructors. Parent
+  instance fields and constructor side effects do not run unless the child calls
+  `SuperType.call(this, …)` in its body, which is precisely what `super()` does.
+- `instanceof` then walks the linked chain and reports `true` for both.
+
+> Hint: three lines — `setPrototypeOf(Sub.prototype, Super.prototype)`,
+> `setPrototypeOf(Sub, Super)`, `Sub.prototype.constructor = Sub` — plus a note
+> that real inheritance also needs `Super.call(this)` in the child constructor.
+
+---
+
+### 10. Deep-merge two or more objects — `function merge(...objects): object`
+
+**Difficulty:** medium  ·  **Tests:** recursive plain-object merge, last-writer-wins, and the array policy
+
+Merge any number of objects into a fresh one. Shallow merge is `Object.assign` /
+spread; the real work is the **deep** merge that recurses into nested plain
+objects instead of letting a later object clobber an earlier one wholesale.
+
+```js
+function merge(...objects)          // deep by default, or take a leading boolean
+```
+
+```js
+merge(
+  { name: 'p', nature: { helping: true, shy: false } },
+  { loves: 'js', nature: { angry: false, shy: true } },
+)
+// → { name:'p', loves:'js', nature:{ helping:true, shy:true, angry:false } }
+```
+
+**Watch:**
+
+- Deep-merge **only plain objects** (`Object.prototype.toString.call(v) === '[object Object]'`).
+  Everything else — including a later primitive over an earlier object — replaces.
+- **Arrays are not plain objects**, so by this rule a later array replaces an
+  earlier one wholesale. That is a *policy*, and you must state it: concat,
+  index-merge, and replace are all defensible and the interviewer wants to hear you
+  pick one. A naive version silently replaces.
+- A common "boolean flag + variadic" version has a real bug: the
+  recursive call `merge(target[k], obj[k])` **drops the `deep` flag** (its first
+  argument is now an object, not the boolean), so only the *first* level actually
+  deep-merges. Thread the depth flag through the recursion, or make the deep
+  merger a separate always-deep function.
+- Do not alias: the shallow path assigns nested references straight from the
+  source, so mutating the result later mutates the input. The deep path builds
+  fresh nodes at every level and avoids it — prefer merging into a **new** target.
+- `Object.prototype.hasOwnProperty.call(obj, k)`, not `obj.hasOwnProperty(k)`,
+  which breaks on a `null`-prototype source. `for…in` also skips symbol keys and
+  non-enumerables — say so if fidelity matters.
+- Non-plain built-ins (`Date`, `Map`, `RegExp`) are copied by reference; deciding
+  to clone them is the same tag-dispatch problem as
+  [`concepts/02-deep-operations.md`](./concepts/02-deep-operations.md) §2.4.
+
+> Hint: reduce the arguments into a fresh target; for each own key, recurse when
+> both current and incoming values are `[object Object]`, otherwise assign.
+
+---
+
+### 11. Deep-compare two arrays or objects — `function isEqual(a, b): boolean`
+
+**Difficulty:** medium  ·  **Tests:** recursive structural comparison, order-independence for objects, and the SameValueZero decision
+
+Decide whether two arrays or objects are structurally equal — same type, same
+size, and every corresponding element deep-equal. Objects compare
+order-independently; arrays do not. `JSON.stringify(a) === JSON.stringify(b)` is
+the wrong answer, and being able to say why is half the question.
+
+```js
+function isEqual(current, other)
+// → boolean
+```
+
+```js
+isEqual([1, 2, 3], [1, 3, 2])                                  // false (order)
+isEqual({ a: 1, b: 2 }, { b: 2, a: 1 })                        // true (order-free)
+isEqual([1, { a: 1, d: () => 1 }], [1, { d: () => 1, a: 1 }])  // policy call — see below
+```
+
+**Watch:**
+
+- `JSON.stringify` comparison fails on key reordering, drops `undefined`/functions,
+  throws on cycles, and collapses `NaN`/`Infinity` to `null` — mention it, then
+  don't use it.
+- Dispatch on `Object.prototype.toString.call`: same tag, same **size**
+  (`length` for arrays, `Object.keys().length` for objects), then recurse. Objects
+  are order-independent (compare by key); arrays are order-dependent (compare by
+  index).
+- **Comparing functions by `.toString()` is unreliable** — two functions with
+  identical source but different closures compare "equal", and native/bound
+  functions all stringify to `[native code]`. The correct rule (concept 2 §2.4) is
+  **reference identity** for functions; a source-string compare is a
+  known footgun.
+- **`NaN`.** Strict `===` makes `isEqual([NaN], [NaN])` false; a correct deep-equal
+  uses **SameValueZero** so `NaN` equals `NaN`. State your `-0` vs `0` policy at
+  the same time.
+- **No cycle guard** means a self-referential input overflows the
+  stack. A `WeakMap` of in-progress pairs fixes it — concept 2 §2.7.
+- A naive version only recognises arrays and plain objects, so two equal `Date`s (or
+  `Map`s, `Set`s, typed arrays) fail its front-door filter and report unequal.
+  Concept 2's tag table is the complete version.
+- Before comparing `current[k]` with `other[k]`, confirm `other` actually **has**
+  the key — equal sizes plus different key sets otherwise slips through.
+
+> Hint: this is BFE #69 / concept 2's `isEqual`. Reach for `SameValueZero`, a tag
+> switch, a `WeakMap` seen-set, and reference identity for functions rather than
+> the source-string trick.
+
+---
+
+### 12. Deep-flatten an object to dot paths — `function flatten(obj): Record<string, unknown>`
+
+**Difficulty:** medium  ·  **Tests:** recursive traversal, path accumulation, and array-index segments
+
+Flatten a nested object into a single-level object whose keys are the dot-joined
+paths to each **leaf** (non-object) value — arrays included, using the index as a
+path segment.
+
+```js
+function flatten(obj, prefix = '')
+// → { [dotPath]: leafValue }
+```
+
+```js
+flatten({ A: '12', C: { P: 23, O: { L: 56 }, Q: [1, 2] } })
+// → { 'A':'12', 'C.P':23, 'C.O.L':56, 'C.Q.0':1, 'C.Q.1':2 }
+```
+
+**Watch:**
+
+- Recurse into plain objects **and** arrays, extending the prefix with `"." + key`
+  (or index); stop and record when the value is not an object.
+- **`null` is the trap.** `typeof null === 'object'`, so the "coerce array to
+  object then recurse" variant descends into `null`, finds no keys, and **drops the
+  key entirely** — losing the value. The tag-based test
+  (`toString.call(v) === '[object Object]'`) treats `null` as a leaf and keeps it.
+  The same split determines whether a `Date` survives as a leaf or vanishes.
+- **Array elements that are themselves objects must keep flattening.** The naive
+  array loop that assigns `arr[i]` straight into the output stops one level short,
+  producing `C.Q.0 = { … }` instead of `C.Q.0.x = …`. Recurse instead.
+- **Empty `{}` / `[]` vanish** from the output because they contribute no leaves —
+  decide whether losing `{ a: {} }`'s `a` is acceptable or whether you emit
+  `"a": {}`.
+- A key that literally **contains a dot** collides with the path separator, so
+  `{ "a.b": 1 }` and `{ a: { b: 1 } }` flatten identically and cannot be
+  round-tripped — the same in-band-signalling hazard as problem 1's `$ref` paths.
+- Cycles overflow the recursion; use `Object.entries` / `hasOwnProperty` rather
+  than a bare `for…in` that leaks inherited keys; and build the result by direct
+  assignment, not a `{ ...output }` spread inside the loop, which is `O(n²)`.
+- The inverse is "set a value at a string path" (unflatten) — the two are a matched
+  pair.
+
+> Hint: one recursive walk carrying a `prefix`; branch on `[object Object]` vs
+> array vs leaf, and assign `output[prefix ? prefix + '.' + key : key]` only at
+> leaves.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting:

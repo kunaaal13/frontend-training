@@ -512,6 +512,69 @@ For the box-drawing renderer, thread a `prefix` string down the recursion and pa
 
 ---
 
+### 9. Model a School with OOP — inheritance, encapsulation, polymorphism
+
+**Difficulty:** medium  ·  **Tests:** a class hierarchy, real private state, an overridden method, id-based association
+
+Model a school as classes. A base `SchoolMember` holds the shared identity;
+`Student` and `Teacher` extend it with their own state and methods; a `School`
+aggregates members and reports on them. Exercise all four OOP pillars —
+abstraction, encapsulation, inheritance, polymorphism — and make the
+encapsulation *real*, not a comment.
+
+```js
+class SchoolMember { /* name, age, id, email; getBasicInfo(), updateEmail(), toggleStatus() */ }
+class Student extends SchoolMember { /* enrollInSubject, addMark, averageMarks(), performanceLevel(), describe() */ }
+class Teacher extends SchoolMember { /* assignSubject, removeSubject, assignStudent, updateSalary, workload(), describe() */ }
+class School { /* addStudent, addTeacher, getTotalStrength(), getStudentsByGrade() */ }
+```
+
+```js
+const s = new School('Northwood High')
+const stu = new Student('Harry', 16, 'S001', 'h@school.edu', '10th', 'R001')
+s.addStudent(stu)
+stu.enrollInSubject('Maths'); stu.addMark('Maths', 85); stu.addMark('Maths', 92)
+stu.averageMarks()          // 88.5
+s.getTotalStrength()        // { totalStudents: 1, totalTeachers: 0, totalStrength: 1, inactive: 0 }
+```
+
+**Must handle:**
+
+- **Encapsulation must be more than a comment.** A naive version keeps `salary`,
+  `marks`, `attendance` as public fields anyone can overwrite — that is not
+  encapsulation. Use real `#private` fields with validating mutators:
+  `updateSalary(n)` rejects negatives, `addMark` bounds 0–100, `updateAttendance`
+  clamps to 0–100. State the invariant each method protects.
+- **Polymorphism needs a shared name.** `getStudentInfo` and `getTeacherSubjects`
+  are just two different methods. Give both subclasses a common overridden method
+  (`describe()`) that `School` can call uniformly over a mixed
+  `[...students, ...teachers]` list, each returning its own shape.
+- **Wire members into the school.** It's an easy slip to build the members but never call
+  `school.addStudent(...)`, so `getTotalStrength()` would report zero — the objects
+  exist but the aggregate never sees them. Register on construction or make the
+  walkthrough add them; do not present a demo whose numbers are wrong.
+- `averageMarks()` over an enrolled-but-unmarked student divides by zero — return
+  `0`/`null`, don't emit `NaN`. `performanceLevel()` bands the average (≥90
+  excellent, ≥75 good, ≥50 average, else needs-work); define the boundaries.
+- `assignStudent('S001')` stores an **id**, not a reference — loose coupling, but
+  nothing validates the id exists. Decide whether the `School` resolves ids to
+  members and whether an unknown id is an error.
+- `enrollInSubject`/`assignSubject` must be idempotent (no duplicate subjects);
+  `removeSubject` filters.
+- `getTotalStrength` counts by `isActive`, so `toggleStatus()` on a member is
+  reflected — report active vs inactive separately.
+- Prefer composition where inheritance does not fit: a `Principal` who both
+  teaches and administrates does not slot into a single-parent chain. Deep
+  hierarchies are the usual OOP-interview trap; concept
+  [2. The Prototype Chain](./concepts/02-prototype-chain.md) shows how
+  `class`/`extends` desugars to the prototype chain you are really building.
+
+**Hint:** one base class, two subclasses calling `super(...)`, `#private` fields
+with guarded mutators, and one `describe()` overridden in each. `School` is a
+plain aggregator over two arrays.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting:

@@ -9,7 +9,7 @@ BFE's 173 questions are a strong spine, but they were written over several years
 and the platform moved. There is nothing in the list on View Transitions, import
 maps, React Server Components, islands, WebTransport, priority hints, or the
 accessibility tree — and the engine questions stop at "what is the event loop".
-These 56 fill those gaps.
+These 57 fill those gaps.
 
 ## How to work this list
 
@@ -694,6 +694,41 @@ exist; does a dynamic update announce; is there anything announced that should n
 be. Bonus: browse mode vs focus mode is the concept that explains most "it works
 for me" confusion, and mobile screen readers use gestures, not Tab, so a
 touch-target and swipe-order check is separate.
+
+---
+
+## Performance measurement — 1 question
+
+The one group that turns "it feels slow" into a number — and the one where a
+naive benchmark will lie to you with a straight face.
+
+### 57. How would you measure and compare the runtime of a sync vs an async function, and where does a naive timing wrapper mislead you?
+
+*A strong answer includes:* `performance.now()` — monotonic, sub-millisecond —
+bracketing the call, never `Date.now()`, which is wall-clock (~1ms resolution and
+jumps backwards on an NTP/clock correction, so a delta can read zero or go
+negative); one code path for both kinds — call `fn()`, and if it returns a
+thenable `await` it and measure to settlement (real wall-clock, waiting included),
+otherwise the sample brackets exactly the synchronous work; a **warmup** run
+first so the JIT has tiered the function up and the cold interpreter call is not
+in the sample (its second job is surfacing a throw before the timed loop);
+**many iterations** with the **median/p95**, not just a mean that one GC pause
+skews; and guarding the all-errored case, since `Math.min(...[])` is `Infinity`,
+`Math.max(...[])` is `-Infinity`, and a mean over zero samples is `NaN`. The
+honest caveats: `performance.now()` is deliberately **clamped** (~5µs, coarser
+without cross-origin isolation) as a Spectre mitigation, so microbenchmarking a
+tiny function measures the clock, not the code; the engine may **dead-code-
+eliminate** a pure function whose result is unused (assign or return it); async
+"slowness" is usually **waiting**, not CPU, so wall-clock time overstates the
+work — reach for `performance.mark`/`measure` (User Timing) and the Performance
+panel to see *where* it blocks. Bonus: detecting async via `fn.constructor.name
+=== 'AsyncFunction'` misses a plain function that returns a promise — the robust
+signal is whether the return value is thenable.
+
+> Pitfall: `await`ing every call unconditionally charges a synchronous function's
+> sample an extra microtask turn, so you time the await machinery rather than the
+> code — only `await` when the return is actually a thenable, and bracket a plain
+> return with no await at all.
 
 ---
 

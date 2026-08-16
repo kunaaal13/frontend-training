@@ -382,6 +382,107 @@ are not cosmetic — the whole point of the exercise is a compact wire format.
 
 ---
 
+### 8. Polyfill `getElementsByStyle(root, property, value)` — find nodes by *computed* style
+**Difficulty:** medium  ·  **Tests:** `getComputedStyle`, resolving a value through the browser, DFS
+
+There is no native `getElementsByStyle`. Walk the tree from `root` and return
+every element whose **computed** value for `property` equals `value` — where
+`value` may be written in any form the browser accepts (`red`, `#f00`, `10px`,
+`1em`), so you must resolve it to the browser's canonical form before comparing.
+
+```js
+function getElementsByStyle(root, property, value) {}
+// property: a CSS property name; value: any accepted syntax → Element[] (document order)
+```
+
+```js
+// #root has .a{padding:10px 10px}  .b{padding:10px}  .c{padding:10px 0 0}
+getElementsByStyle(root, 'paddingTop', '10px')
+// → [.a, .b, .c]  — three source notations, one computed value
+```
+
+**Watch:**
+
+- Resolve `value` through the browser, not a lookup table. Assign it to a
+  throwaway element's `style[property]`, read `getComputedStyle(el)[property]`
+  back, and compare computed-to-computed. `red` / `#ff0000` / `rgb(255,0,0)` all
+  become the same `rgb(255, 0, 0)`; `10px` / `0.625em` converge the same way.
+- The probe element must be **in the document** for `getComputedStyle` to resolve
+  a used value — append it, read, then remove it. A detached node returns empty
+  strings in most engines.
+- The resolved value is context-dependent: `em`, `%`, and inherited properties
+  (`color`, `font-size`) compute against the element they sit on, so a value
+  resolved on a bare `<div>` under `<body>` can differ from the same source value
+  on a deeply nested node. Decide: resolve once (fast, occasionally wrong for
+  relative units) or per-parent (correct, slower), and say which.
+- Decide whether `root` itself is eligible. A common version includes it; the native
+  `getElementsBy*` family never returns the node you called it on. Pick one.
+- Reading `getComputedStyle` in a loop forces style recalculation and is the
+  expensive part; it is **not** layout thrashing unless you interleave writes —
+  but appending/removing the probe *inside* the walk would be. Resolve the target
+  once, before the walk.
+- `display:none` nodes still have a computed value and are not skipped; SVG paint
+  lives on `fill`/`stroke`, not `color`.
+- Kebab vs camel: `getComputedStyle(el)['padding-top']` and `['paddingTop']` both
+  read fine, but `el.style[property]` wants camelCase (or `setProperty` for
+  kebab). Normalise before you write to the probe.
+
+> Hint: two functions — `resolve(property, value)` that round-trips one throwaway
+> element, and a pre-order DFS comparing each node's `getComputedStyle(node)[property]`
+> against the single resolved target. This is the general form of #3
+> (`findByColor`) — that one is this with `property = 'color'` and a hand-written
+> colour normaliser instead of the browser round-trip.
+
+---
+
+### 9. Generate a CSS selector from a root to a target
+**Difficulty:** medium  ·  **Tests:** upward walk, `nth-child` indexing, identifier escaping, uniqueness
+
+Given an ancestor `root` and a descendant `target`, return a CSS selector string
+that, evaluated against `root`, selects exactly `target`. Walk from the target up
+to the root, recording each step as a `:nth-child` among its element siblings.
+
+```js
+function generateSelector(root, target) {}
+// → string, e.g. "div#root > section:nth-child(2) > p:nth-child(1) > button:nth-child(2)"
+```
+
+```js
+// <div id="root"><article/><section>…<button/><button id="target"/>…</section></div>
+generateSelector(root, target)
+// "div#root > section:nth-child(2) > p:nth-child(1) > span:nth-child(1) > button:nth-child(2)"
+```
+
+**Watch:**
+
+- `:nth-child(n)` is **1-based** and counts *element* siblings — build the index
+  from `parent.children`, not `childNodes` (text and comment nodes are not
+  counted). Add 1 to the array index.
+- Stop when you reach `root`, and prepend a selector for `root` itself. A naive version
+  assumes `root` has an id and emits `tag[id="…"]`; with no id you get
+  `tag[id=""]`, which matches nothing. Fall back to the tag (or a `:scope`-anchored
+  path) when there is no id.
+- **Escape every identifier.** An id or class with a space, `:`, `.`, or a leading
+  digit breaks a raw selector — run each through `CSS.escape`. A naive version
+  interpolates the id raw.
+- Verify uniqueness before returning. A full `nth-child` path is unique by
+  construction, but the moment you shortcut through an id or class you must check
+  `root.querySelectorAll(sel).length === 1` **and** that the one match *is*
+  `target`, or you can return a selector that also matches a sibling.
+- `target === root` returns a selector for the root alone (or empty), it must not
+  loop; `target` not inside `root` is a caller error — the walk runs off the top
+  to `null`, so detect it rather than crash on `null.parentNode`.
+- The full-path selector is verbose and brittle. The module's own **gate** wants
+  the *shortest* unique selector (id short-circuit → class short-circuit →
+  `nth-child` only where needed); this problem is the always-take-the-long-way
+  baseline. See concept [3. CSS Selectors and Identity](./concepts/03-css-selectors-and-identity.md).
+
+> Hint: `while (target !== root)` push `${tag}:nth-child(${index + 1})` and climb
+> `parentElement`; `unshift` so the path reads root-first; join with ` > `. Keep
+> `CSS.escape` around every literal you drop in.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting:

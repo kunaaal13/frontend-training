@@ -474,8 +474,8 @@ Return both the height (number of levels; an empty tree is `0`) and the maximum
 width (the largest number of **actual nodes** on any single level) in a single
 pass over the tree. Also state how the answer changes if width is defined as the
 distance between the leftmost and rightmost node on a level *including the nulls
-between them* — the "diameter of the level" reading, which is what LeetCode's
-"maximum width of binary tree" means.
+between them* — the "diameter of the level" reading, which is what the well-known
+"maximum width of a binary tree" problem means.
 
 ```js
 /** @param {Node|null} root @return {{ height: number, width: number }} */
@@ -688,6 +688,146 @@ mergeAccounts([['Solo']])                // [['Solo']]   — a name with no emai
 `email → account index` (or `email → owner name`) alongside the DSU, union every
 email in an account with that account's first email, then group by `find(email)`
 and sort each group.
+
+---
+
+### 13. Highest commodity price at a timestamp
+**Difficulty:** medium  ·  **Tests:** a keyed running maximum, and captured checkpoints in `Θ(1)`
+
+An Atlassian question. Prices arrive as `(timestamp, price)` pairs — unsorted, many
+per timestamp — and `highestPrice(timestamp)` returns the largest price seen at that
+timestamp. The follow-up plants a **checkpoint** after some entries: given a
+timestamp and a checkpoint id, return the maximum price recorded *up to that
+checkpoint*. The whole problem is choosing a representation that answers both without
+re-scanning.
+
+```js
+class CommodityStore {
+  add(timestamp, price, checkpoint) {}      // checkpoint optional
+  highestPrice(timestamp, checkpoint) {}    // checkpoint optional
+}
+```
+
+```js
+const s = new CommodityStore()
+s.add(1, 1); s.add(1, 4); s.add(1, 2)
+s.highestPrice(1)              // 4
+
+s.add(1, 3, 'a'); s.add(1, 6); s.add(1, 7); s.add(1, 8, 'b')
+s.highestPrice(1, 'a')         // 4   — max of the prices before checkpoint a
+s.highestPrice(1, 'b')         // 8
+```
+
+**Must handle:**
+- Do **not** store the checkpoint ids inside the price array. Mixing strings into a
+  numeric array is what forces a `filter(Number)` cleanup that
+  **drops a legitimate price of `0`** (`Number(0)` is falsy). Keep prices and
+  checkpoints in separate structures.
+- `Math.max(...prices)` on an empty array is `-Infinity`, and `Math.max(...prices) ?? 0`
+  never falls back — `??` only catches `null`/`undefined`, not `-Infinity`. Decide the
+  empty answer deliberately (`undefined`, or `0`) and guard it explicitly.
+- A useful refinement: you rarely need the full price list. Maintaining a
+  **running max per timestamp** makes `add` and `highestPrice` both `Θ(1)` instead of
+  scanning `Θ(k)` on every query — and a checkpoint is just that running max
+  *captured at the moment the checkpoint was placed*.
+- Multiple prices at one timestamp, timestamps arriving out of order, and a price of
+  exactly `0`.
+- A checkpoint that does not exist, or one queried against the wrong timestamp.
+
+> Hint: three maps — `timestamp → number[]` (the raw log, if you even need it),
+> `timestamp → runningMax`, and `checkpointId → { timestamp, max }`. On `add`, update
+> the running max; if a checkpoint is supplied, snapshot the current running max under
+> its id. Every query is then a single map lookup.
+
+---
+
+### 14. A key-value store class
+**Difficulty:** easy  ·  **Tests:** why a plain object is the wrong backing store, and why `!!` breaks `has`
+
+Implement a tiny store with `set(key, value)`, `get(key)`, and `has(key)`. Trivial on
+the surface — the interest is entirely in the two footguns that a `{}`-backed,
+`!!`-checking implementation walks straight into.
+
+```js
+class KVStore {
+  set(key, value) {}    // returns this (chainable)
+  get(key) {}
+  has(key) {}
+}
+```
+
+```js
+const s = new KVStore()
+s.set('a', 10).set('z', 0)
+s.get('a')            // 10
+s.has('z')            // true   — a stored 0 is present
+s.has('toString')     // false  — not a phantom inherited key
+```
+
+**Must handle:**
+- `has` must be membership, not truthiness. A naive `return !!this.list[key]`
+  reports `false` for a key whose value is `0`, `''`, `false`, `null`, or `NaN` even
+  though it was set. Use `Map.has` (or `Object.hasOwn`), never `!!`.
+- A plain-object backing store inherits `toString`, `constructor`, `__proto__`, … so
+  `has('toString')` is wrongly `true`, and `set('__proto__', x)` corrupts the object.
+  A `Map` (or `Object.create(null)`) has neither problem — state which you chose and
+  why.
+- Object keys are coerced to strings, so `1` and `'1'` collide. A `Map` keeps key
+  identity; call out the difference.
+- `get` of a missing key returns `undefined`; that is fine, but it is *not* how you
+  test presence — that is what `has` is for.
+- Note the obvious extensions the interviewer will ask for next: `delete`, `size`,
+  iteration.
+
+> Hint: back it with a `Map`. `set`/`get`/`has`/`delete` become one-liners that
+> delegate, and every trap above disappears because a `Map` is a real dictionary
+> rather than an object pretending to be one.
+
+---
+
+### 15. In-memory document store with filter and sort
+**Difficulty:** medium  ·  **Tests:** namespaced collections, predicate search, and a general comparator
+
+Store documents under named namespaces and query one namespace with a **predicate**
+plus an optional `orderBy`. This is a document store with a filter, not the
+inverted-index full-text engine of #3 — the search here is an arbitrary
+`(doc) => boolean`, and the ranking is a sort key, not tf-idf.
+
+```js
+class InMemoryDB {
+  addDocuments(namespace, ...docs) {}
+  search(namespace, predicate, orderBy) {}   // orderBy: { key, asc }
+}
+```
+
+```js
+const db = new InMemoryDB()
+db.addDocuments('Movies',
+  { name: 'Avenger', rating: 8.5 }, { name: 'Black Adam', rating: 8.7 },
+  { name: 'Jhon Wick 4', rating: 8.2 }, { name: 'Black Panther', rating: 9.0 })
+
+db.search('Movies', (m) => m.rating > 8.5, { key: 'rating', asc: false })
+// [{ name: 'Black Panther', rating: 9.0 }, { name: 'Black Adam', rating: 8.7 }]
+```
+
+**Must handle:**
+- Searching an **unknown namespace** must return `[]`, not throw. A naive version calls
+  `docs.filter` on an `undefined` and crashes.
+- Adding to an existing namespace **appends**; adding to a new one creates it. Do not
+  overwrite.
+- `orderBy` is optional. When present, the comparator must work for **strings and
+  numbers** — `a[key] - b[key]` breaks on strings, so compare with `<`/`>` (or
+  `localeCompare` for text). Respect `asc`.
+- Sorting must not mutate the stored array — sort the filtered copy. (`filter` already
+  copies; do not sort `this.data` in place.)
+- Deterministic order for equal sort keys (JavaScript's sort is stable — lean on it,
+  and say so).
+- Extension points worth naming: delete, pagination/`limit`, and searching across
+  namespaces.
+
+> Hint: back it with `Map<namespace, doc[]>`. `search` = look up the array (default
+> `[]`), `filter` by the predicate, then optionally `sort` a copy with a
+> three-way comparator that flips sign on `asc === false`.
 
 ---
 

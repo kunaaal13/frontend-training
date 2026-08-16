@@ -47,6 +47,12 @@ enriching — RxJS is not optional there.
 
 [`problems.md`](./problems.md) — 6 coding problems that build one library.
 
+[`extra-problems.md`](./extra-problems.md) — 5 more that BFE does not cover:
+the publisher-subscriber pattern in three escalating
+forms (basic, named events with `once`, and an unsubscribe-token Observable), plus an
+observable array and an observable Map with `change:key` events. All five are the
+observer pattern from concept 3 §3.2 pointed at different shapes.
+
 ## Gate
 
 Blank file, no reference, one sitting: a **lazy, unicast, cancellable

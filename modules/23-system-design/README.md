@@ -60,7 +60,10 @@ scope to largest, each with what the interviewer is really probing.
 does not cover: an in-memory filesystem, a coding judge, a maker-checker flow, a
 collaborative editor, a notification centre, a resumable uploader, an analytics
 SDK, a design system, a live dashboard, and an i18n system. Written for this repo,
-with requirements, what the interviewer probes, and where it gets hard.
+with requirements, what the interviewer probes, and where it gets hard. Plus two
+machine-coding problems — an analytics event queue with sequential retry and a
+minimal `test`/`expect` framework — that you build from a blank file rather than
+talk through.
 
 ## Gate
 

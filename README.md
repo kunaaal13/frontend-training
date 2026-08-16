@@ -25,13 +25,13 @@ modules/NN-name/
   README.md          what this module is, why it comes here, its gate
   concepts/          the teaching — numbered, beginner → advanced, with doc links
   problems.md        every BFE problem in this module, ordered, with what each tests
-  extra-problems.md  problems BFE does not cover (17 modules have one)
+  extra-problems.md  problems BFE does not cover (18 modules have one)
   solutions/         your workspace
 ```
 
 `extra-problems.md` exists because BFE's catalogue has real holes — no trie, no
 fetch interceptors, no deep merge, no circuit breaker, and only 5 of the ~20 custom
-hooks that get asked. Those files hold 185 additional problems, written for this
+hooks that get asked. Those files hold 265 additional problems, written for this
 repo, each with a signature, an edge-case list, and a hint but no solution.
 
 Work a module in this order:

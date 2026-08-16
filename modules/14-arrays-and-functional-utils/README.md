@@ -40,10 +40,12 @@ the arity check for `reduce`'s initial value.
 
 [`problems.md`](./problems.md) — 13 coding problems, 10 quizzes.
 
-[`extra-problems.md`](./extra-problems.md) — 7 more with no BFE equivalent:
+[`extra-problems.md`](./extra-problems.md) — 23 more with no BFE equivalent:
 grapheme-safe string chunking, deep filter and count, single-pass statistics,
 iterative `flattenDepth`, a lazy pipeline over infinite sources, multi-key and
-natural `orderBy`, and the `*By` set operations with a complexity note.
+natural `orderBy`, and the `*By` set operations with a complexity note — plus a
+`classNames` polyfill, lodash `get`/`set`, spec-accurate `map`/`filter` polyfills,
+`groupBy`, method chaining, piping, and several array/object aggregation problems.
 
 ## Gate
 

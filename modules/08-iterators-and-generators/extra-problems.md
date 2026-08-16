@@ -316,6 +316,112 @@ every page boundary so a drained page never survives serialisation.
 
 ---
 
+### 6. Array iterator with `next()`/`done()` — and why the real protocol differs
+
+**Difficulty:** easy  ·  **Tests:** closure-held cursor, and the gap between this and the iterator protocol
+
+Write `helper(array)` returning an object with `next()` — hands back the next
+element on each call — and `done()` — a boolean, true once the array is
+exhausted. Then rebuild it as a *real* iterator and name, in one sentence each,
+the three things the protocol version can do that this one cannot.
+
+```js
+function helper(array) {}
+// → { next(): T | null, done(): boolean }
+```
+
+```js
+const it = helper([1, 2, 'hello'])
+it.next()   // 1
+it.next()   // 2
+it.done()   // false
+it.next()   // 'hello'
+it.done()   // true
+it.next()   // null
+```
+
+**Must handle:**
+
+- A closure over one `nextIndex`; `next()` returns `array[i++]` while in range.
+  Trivial — the value of the problem is everything it gets *wrong* versus the
+  protocol, so be ready to name it.
+- **`null` as the end sentinel is ambiguous.** An array that legitimately contains
+  `null` (or `undefined`) is indistinguishable from exhaustion. The real protocol
+  returns `{ value, done }` so the *flag* signals the end, never the value. That
+  is difference one.
+- This object is **not iterable** — no `[Symbol.iterator]`, so `for…of`, spread,
+  and destructuring do not work on it. Adding `[Symbol.iterator]() { return this }`
+  and having `next()` return `{ value, done }` is difference two, and it is what
+  makes it compose with the language.
+- `done()` is a separate query reflecting the cursor only *after* the last
+  `next()`; the protocol folds "are we done" into the same result object as the
+  value, so a consumer never has to call two methods in the right order.
+  Difference three.
+- After exhaustion, a protocol iterator keeps returning
+  `{ value: undefined, done: true }` forever; decide what your `next()` does past
+  the end (one common version returns `null` indefinitely — fine, if intentional).
+- No `return()`/`throw()`, so a consumer that stops early cannot signal cleanup.
+  For a bare array that is harmless; for anything holding a resource it leaks —
+  contrast with #1's `return()`.
+
+**Hint:** ship the faithful `next()`/`done()` version, then a second object that
+is its own iterator returning `{ value, done }` — the same `nextIndex` closure,
+reshaped to satisfy `for…of`. Concept [1. The Iteration Protocols](./concepts/01-iteration-protocols.md)
+has the handshake.
+
+---
+
+### 7. `promiseAccumulation()` — an async generator that stops on the first rejection
+
+**Difficulty:** medium  ·  **Tests:** `async function*`, `for await` over settled promises, early `return` from a generator
+
+Write an async generator that takes an array of promises and, in order, yields
+each resolved value; the moment one rejects it yields `-1` and stops (no further
+values).
+
+```js
+async function* promiseAccumulation(promises) {}
+// yields each fulfilled value in order; yields -1 and returns on the first rejection
+```
+
+```js
+const g = promiseAccumulation([Promise.resolve(10), Promise.reject(), Promise.resolve(20)])
+;(await g.next()).value   // 10
+;(await g.next()).value   // -1
+;(await g.next()).done    // true   — 20 is never reached
+```
+
+**Must handle:**
+
+- `async function*` + a `for…of` with `try { yield await p } catch { yield -1;
+  return }`. The `return` after the sentinel is what makes it *stop* rather than
+  continue to the next promise — drop it and you have a different function.
+- The name says "accumulation" but nothing accumulates — it is a
+  first-rejection-terminates mapper. Frame it as what it does, not what it is
+  called.
+- **`-1` collides with a real value.** A promise that legitimately resolves `-1`
+  is indistinguishable from the failure sentinel. Note it; a robust version yields
+  a tagged object (`{ ok: false }`) instead.
+- The promises are **already running** — constructed before the generator was
+  called — so this awaits them, it does not schedule them. "Sequential" here means
+  sequential *inspection*, not sequential *starting*; the third promise is in
+  flight even though its value is never yielded.
+- That eager start has a sharp edge: a `Promise.reject()` sitting in the array is
+  unhandled until the generator awaits it. If the consumer is slow to pull, you
+  can trip an `unhandledrejection` warning before the `catch` runs. Awaiting
+  promptly (or attaching a benign `.catch`) avoids it.
+- Accept any iterable of promises, and let non-promise values pass through
+  (`await` on a plain value resolves to it).
+- A `break` in a `for await` over this generator invokes its `return()` and runs
+  any `finally` — nothing to clean up here, but know the machinery fires.
+
+**Hint:** three lines inside an `async function*`: loop, `yield await promise`,
+and a `catch` that yields `-1` then `return`s. Concepts
+[2. Generators](./concepts/02-generators.md) and
+[3. Async Iteration](./concepts/03-async-iteration.md) are the background.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting. Wire problems 2, 3 and 5 into a

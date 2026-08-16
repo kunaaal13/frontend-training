@@ -48,10 +48,12 @@ null markers — rather than on the idea.
 
 [`problems.md`](./problems.md) — 12 coding problems.
 
-[`extra-problems.md`](./extra-problems.md) — 12 more that BFE does not cover,
+[`extra-problems.md`](./extra-problems.md) — 15 more that BFE does not cover,
 including the trie, autocomplete, an inverted-index search engine, fuzzy find,
 LFU, ring buffers and union-find. BFE has no trie problem at all, which is the
-largest hole in the coding set.
+largest hole in the coding set. The last three round it out with a timestamped
+commodity-price store, a key-value store, and a namespaced document store with
+predicate search.
 
 ## Gate
 
