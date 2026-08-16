@@ -40,6 +40,13 @@ immediately visible.
 | 8 | Design system component library | medium | 60 min |
 | 9 | Live multi-widget dashboard | hard | 45 min |
 | 10 | Internationalisation system | medium | 45 min |
+| 11 | Analytics event queue with sequential retry | medium | machine coding |
+| 12 | Minimal test framework (test/expect) | medium | machine coding |
+
+> Entries 11–12 are a different shape from the ten above: small, self-contained
+> machine-coding problems you *build* in the room rather than talk through. They
+> still reward the same instinct — state the API contract and the failure modes
+> out loud before you type. Attempt each from a blank file.
 
 ---
 
@@ -573,6 +580,110 @@ inside a message**. Splitting a sentence around a `<Link>` recreates the
 concatenation bug; the design must let a message carry tags that map to components
 at render time, which also means the render path must be XSS-safe without
 `dangerouslySetInnerHTML`.
+
+---
+
+### 11. Analytics event queue with sequential retry
+
+**Difficulty:** medium  ·  **Round:** machine coding, ~30 min
+
+Build the delivery loop for an analytics client. Callers enqueue events with
+`logEvent(event)`; calling `send()` drains the queue by pushing events to a
+(flaky) transport **one at a time** — the next event goes out only after the
+previous one resolves — and any event that fails is retried before the queue
+moves on. This is the implementation counterpart of the Analytics SDK design
+round (problem 7): 7 is the whiteboard question about transport, batching and
+consent; this is "now write the pump".
+
+**Functional requirements:**
+- `logEvent(event)` enqueues; `send()` flushes and resolves when the queue is
+  empty, so a caller can `await` a full flush
+- Strictly sequential delivery: at most one send in flight, and events leave in
+  the order they were logged
+- Retry a failed send before advancing, so a transient failure does not drop or
+  reorder an event
+- `logEvent` called *during* a flush must be picked up by the same drain, not
+  ignored until the next `send()`
+
+**Non-functional requirements:**
+- Retries are bounded and backed off — an event that keeps failing must not wedge
+  the queue forever; after a cap, drop it (dead-letter) so later events still
+  ship
+- Calling `send()` twice must not start two interleaved drains
+- The real transport is `navigator.sendBeacon` / `fetch(..., { keepalive: true })`
+  and the flush is triggered on `visibilitychange → hidden`, not a manual call —
+  say how the loop plugs into that (cross-reference problem 7)
+
+**What the interviewer is really probing:** whether you reach for a single async
+**pump** — a `while (queue.length)` loop that `await`s each send — rather than
+firing every event with `Promise.all` (which loses ordering and overwhelms the
+transport) or a chain of `.then`s that is hard to make retry-in-place. The
+sequential constraint is the whole point: it is what makes ordering and
+backpressure free.
+
+**Where it gets hard:** the retry without a reorder. Peeking the head and only
+dequeuing on success is cleaner than "dequeue, and unshift back on failure",
+because the latter has a window where the in-flight event is missing from the
+queue and a concurrent `logEvent` can slip ahead of it. Second: the failure
+policy. Unbounded retry is a demo; production caps attempts, backs off
+exponentially with jitter, and decides — out loud — whether delivery is
+at-least-once (a retry may duplicate a partially-sent event) or at-most-once.
+
+> Pitfall: Recursing into the next send from a `finally` block makes `send()`
+> resolve to the *first* attempt's promise, so `await send()` returns long before
+> the queue drains — drive the pump with an explicit `while (queue.length)` loop so
+> a full flush is genuinely awaitable.
+
+---
+
+### 12. Minimal test framework (test/expect)
+
+**Difficulty:** medium  ·  **Round:** machine coding, ~45 min
+
+Rebuild the core of Jest's assertion API (a Meta interview question). `test(title,
+fn)` runs a callback and reports pass or fail; `expect(value)` returns a set of
+**chainable matchers** (`toBe`, `toEqual`, `toBeUndefined`, …) plus a `.not`
+object that inverts every matcher. `test('adds', () => { expect(1 + 1).toBe(2);
+expect(1 + 1).not.toBe(3) })` prints one pass line.
+
+**Functional requirements:**
+- `test(title, fn)` invokes `fn`, prints pass when it completes and fail when it
+  throws — and is `async` so a test body can `await`
+- `expect(actual)` exposes matchers bound to `actual`, and `expect(actual).not`
+  exposes the same matchers with the outcome negated
+- A useful matcher set: identity (`toBe`), deep structural equality (`toEqual`),
+  `toBeUndefined`/`toBeTruthy`, and `toThrow`
+- Extensibility: a way to register custom matchers (`expect.extend`)
+
+**Non-functional requirements:**
+- A failing assertion reports the actual and expected values, not just "failed"
+- `toBe` uses `Object.is`, so `NaN` matches `NaN` and `+0` does not match `-0` —
+  matching what real matchers and dependency arrays do
+- Adding a matcher must not slow down `expect()` calls that do not use it —
+  iterating every matcher on every `expect()`
+  is wasteful, and a good answer resolves matchers lazily (a `Proxy`) so only the
+  matcher actually called is built
+
+**What the interviewer is really probing:** the closure/registry structure. A
+matcher is a function of `(actual, expected)`; `expect` is the factory that binds
+`actual` and hands back the matchers; `.not` is the same registry with the
+pass/fail flipped; and `test` is the runner that turns a *thrown assertion* into a
+fail. Seeing that "a thrown error is the failure channel" is the insight that
+makes the whole thing compose — and it is why an assertion can live anywhere in a
+test body, sync or async.
+
+**Where it gets hard:** two matchers. `toEqual` is real work — structural
+recursion over objects and arrays that does not fall for `{a:1} !== {a:1}`, with a
+decision on `NaN`, key order, and sparse arrays. `toThrow` inverts the usual
+control flow: the matcher must *call* `actual`, catch, and assert on the message —
+and its `.not` form must pass when nothing throws. Get the `.not` semantics wrong
+(throwing when it should stay silent, or vice versa) and every negated assertion
+in every suite is backwards.
+
+> Pitfall: A test framework is only as trustworthy as its failure channel — throw
+> a real `Error` carrying the computed actual-vs-expected message, never through an
+> undefined helper, or a failing assertion raises a bare `ReferenceError` and every
+> genuine failure becomes unreadable noise.
 
 ---
 

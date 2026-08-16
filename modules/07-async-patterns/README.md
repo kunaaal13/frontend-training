@@ -39,8 +39,9 @@ always cancellation.
 ## Then
 
 [`problems.md`](./problems.md) — 9 coding problems, no quiz set.
-Then [`extra-problems.md`](./extra-problems.md) — 11 problems with no BFE
-equivalent, built on concept 4.
+Then [`extra-problems.md`](./extra-problems.md) — 25 problems with no BFE
+equivalent: 1–11 built on concept 4, plus 12–25, a broader set of standalone
+async utilities and interview classics.
 
 ## Gate
 

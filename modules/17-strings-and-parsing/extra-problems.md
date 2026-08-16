@@ -548,6 +548,212 @@ accumulator ever sees it, and the rest of the function becomes three lines.
 
 ---
 
+### 9. HTML-encode a string from style ranges — `encodeRanges(str, markups)`
+**Difficulty:** hard  ·  **Tests:** turning overlapping intervals into *properly nested* tags
+
+This is the WYSIWYG-editor problem, not the entity-escaping one (#1 is that). You
+are given text plus a list of `[start, end, tag]` markups — "characters 4 through 9
+are bold" — and must emit HTML. The catch is that two ranges may **overlap without
+nesting**: bold covers `[4,9]`, underline covers `[7,10]`. HTML has no way to say
+that, so the underline has to be **closed at 9 and reopened at 10**. Getting that
+split right, deterministically, is the whole exercise.
+
+```js
+function encodeRanges(str: string, markups: Array<[start: number, end: number, tag: string]>): string
+// end is inclusive: [0, 2, 'i'] wraps characters 0,1,2
+```
+
+```js
+encodeRanges('Hello, World', [[0, 2, 'i'], [1, 3, 'b']])
+// '<i>H<b>el</b></i><b>l</b>o, World'   ← b overlaps i, so b is split
+```
+
+**Watch:**
+
+- Two ranges can overlap *without* one containing the other. A single stack of open
+  tags cannot represent that — so when a range ends while a later-starting range is
+  still open, you must close everything above it, close it, and **reopen** the
+  survivors. State this before you write a line.
+- Nesting order must be **deterministic**. When several tags are active at one
+  character, decide the order once (e.g. longer range outermost, then input order)
+  or your output flickers between runs.
+- Decide your index convention — inclusive vs half-open `end` — and put it in a
+  comment. The provided examples read as inclusive; a `[start, end)` reading shifts
+  every boundary by one.
+- Empty markups returns the text unchanged; an empty string returns `''`; a range
+  wholly outside the string must not write a stray tag.
+- The characters themselves are copied verbatim here, but note the seam: if this fed
+  a real page you would still have to entity-escape the text (that is #1), and
+  exactly one layer should own that.
+
+> Hint: walk the string character by character. At each index compute the set of
+> ranges active there, sorted by your nesting rule, and reconcile it against a stack
+> of currently-open tags: keep the common prefix, close the rest top-down, open the
+> newcomers. The obvious reference is worth avoiding — its priority-queue
+> comparator returns a boolean, and its two "solutions" disagree with each other.
+
+---
+
+### 10. Highlight keyword matches in a string — `highlight(str, keywords)`
+**Difficulty:** medium  ·  **Tests:** collecting match intervals and merging the overlaps
+
+Wrap every occurrence of any keyword in `<strong>`. The trap is adjacency: with
+keywords `Front` and `End`, the text `FrontEnd` must come out as **one**
+`<strong>FrontEnd</strong>`, not two touching spans. So this is not a find-and-wrap;
+it is find-all-intervals, merge, then wrap the merged runs.
+
+```js
+function highlight(str: string, keywords: string[]): string
+```
+
+```js
+highlight('Ultimate JavaScript / FrontEnd Guide', ['Front', 'End', 'JavaScript'])
+// 'Ultimate <strong>JavaScript</strong> / <strong>FrontEnd</strong> Guide'
+```
+
+**Watch:**
+
+- Do not split on spaces and test whole words — that is the naive approach and
+  it only survives because its example is friendly. It cannot merge three abutting
+  keywords, and it misses a keyword sitting mid-word. Collect intervals instead.
+- **Merge adjacency, not just overlap.** `[21,26)` then `[26,29)` share no character
+  but touch; they must fuse. The condition is `next.start <= current.end`, not `<`.
+- Overlapping occurrences of the same keyword (`aa` in `aaa`) and a keyword that is a
+  substring of another must both fall out of the merge, not need special-casing.
+- Decide case sensitivity and write it down; if you fold case, the output must still
+  slice from the **original** string so the highlighted text keeps its casing.
+- If this renders to a live page, the un-highlighted text between runs must be
+  entity-escaped — say which stage owns that (see #1).
+- Empty keyword list, an empty keyword string, and no matches all return the input
+  untouched.
+
+> Hint: for each keyword, `indexOf` in a loop to collect `[from, to)` pairs; sort by
+> start; fold into merged runs with the `start <= lastEnd` test; then emit
+> `slice(pos, s) + <strong> + slice(s, e) + </strong>` and advance `pos`.
+
+---
+
+### 11. Render a JSON element tree to HTML — `jsonToHtml(node)`
+**Difficulty:** medium  ·  **Tests:** recursive serialization with escaping and void elements
+
+The exact inverse of #2. Given `{ type, props, children }` (or an array of them),
+produce an HTML string. A Meta interview favourite. The value is in refusing the
+`document.createElement` answer — write a serializer that runs anywhere and escapes
+correctly, because the moment `children` is user data, this is an XSS surface.
+
+```js
+type HNode =
+  | { type: string, props?: Record<string, string>, children?: HNode[] | string }
+  | string
+
+function jsonToHtml(node: HNode | HNode[]): string
+```
+
+```js
+jsonToHtml({ type: 'div', props: { id: 'x', class: 'foo' }, children: [
+  { type: 'h1', children: 'HELLO' },
+  { type: 'p', children: [{ type: 'span', props: { class: 'bar' }, children: 'World' }] },
+]})
+// '<div id="x" class="foo"><h1>HELLO</h1><p><span class="bar">World</span></p></div>'
+```
+
+**Watch:**
+
+- **Escape text and attribute values differently.** Text needs `& < >`; an attribute
+  value delimited by `"` needs `& "`. Skip this and a `children` of
+  `<script>alert(1)</script>` ships as live markup — §4.2 has the table.
+- Void elements (`br img input hr meta …`) take no children and get no closing tag.
+  Emitting `<img></img>` is wrong and emitting children into one is worse.
+- `children` is polymorphic: an array (recurse), a string (escape as text), or
+  absent (empty). A number child is text too. Handle all four without a `TypeError`.
+- The top level may be a single node **or** an array of nodes — the naive
+  reference wobbles here (its test even calls the function with the wrong variable).
+- The `document.createElement` version is browser-only and mutates the DOM; a string
+  serializer is testable and portable. If you *do* build DOM, `textContent` /
+  `setAttribute` are the safe setters — never `innerHTML`.
+- Attribute ordering: preserve insertion order; do not sort.
+
+> Hint: one recursive function. Array → map and join. String/number → escape as text.
+> Object → build the attribute string (escaping values), then either self-close for a
+> void tag or wrap the recursively-rendered children.
+
+---
+
+### 12. Convert 12-hour time to 24-hour format — `to24Hour(time)`
+**Difficulty:** easy  ·  **Tests:** the two `12` special cases and defensive parsing
+
+`'12:10AM'` → `'00:10'`, `'12:33PM'` → `'12:33'`. Deceptively easy: the entire
+problem is that `12` is the one hour that does *not* follow the "add 12 for PM" rule,
+and it breaks in both directions.
+
+```js
+function to24Hour(time: string): string
+```
+
+```js
+to24Hour('12:10AM')  // '00:10'   ← 12 AM is midnight, not 12
+to24Hour('12:33PM')  // '12:33'   ← 12 PM stays 12
+to24Hour('1:05 PM')  // '13:05'
+```
+
+**Watch:**
+
+- The mapping, stated exactly: **12 AM → 00**, **12 PM → 12**, 1–11 AM unchanged,
+  1–11 PM → `+12`. Any implementation that forgets one of the two `12` cases is the
+  bug this problem exists to catch.
+- Zero-pad the hour to two digits. `'1:05PM'` must yield `'13:05'` and `'7:05AM'`
+  must yield `'07:05'`, not `'7:05'`.
+- Do not assume the meridiem is glued to the minutes. The naive approach splits on `:`
+  and then `slice(0, -2)`, which quietly corrupts `'12:10 AM'` (with a space) into a
+  minute of `'10 '`. Parse with a single regex that tolerates the space.
+- Decide what to do with garbage input, seconds (`'12:10:30 AM'`), and hours outside
+  1–12 — reject or accept, but do not silently emit a wrong string.
+- Case-insensitive `AM` / `PM`.
+
+> Hint: `/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)$/i` gives you hour, minute,
+> optional second, meridiem. Compute the hour with the four-way rule, then
+> `padStart(2, '0')` the hour and reassemble.
+
+---
+
+### 13. Truncate a string with an ellipsis — `truncate(str, maxLength)`
+**Difficulty:** easy  ·  **Tests:** an off-by-one boundary and code-point safety
+
+If `str` is longer than `maxLength`, cut it and append `'...'`; otherwise return it
+unchanged. A Birdeye warm-up whose only interest is the two boundary decisions the
+source statement gets wrong.
+
+```js
+function truncate(str: string, maxLength: number, ellipsis?: string): string
+```
+
+```js
+truncate("What I'd like to tell on this topic is:", 20)
+// "What I'd like to tel..."
+truncate('hi', 10)      // 'hi'
+truncate('abcdef', 6)   // 'abcdef'   ← equal length: no ellipsis
+```
+
+**Watch:**
+
+- **Resolve the contradiction in the spec.** The prose says "make its length equal to
+  `maxLength`", but the example keeps `maxLength` characters and *then* adds `'...'`
+  (23 characters out). Pick one, and put the other in a comment as the variant
+  (`slice(0, maxLength - ellipsis.length)` gives the length-capped version).
+- The boundary is `<=`, not `<`. A string exactly `maxLength` long is not truncated —
+  the naive reference uses `<` and wrongly appends `'...'` at equality.
+- Slice by **code point**, not code unit. `slice` / `str[i]` split an emoji into lone
+  surrogates; `[...str]` (or `Intl.Segmenter` for grapheme clusters) does not.
+- Guard `maxLength` of `0`, negative, or missing — decide and document (returning the
+  input unchanged is defensible).
+- The ellipsis should be a parameter defaulting to `'...'` (or the single character
+  `'…'`); do not hard-code three dots.
+
+> Hint: spread to an array of code points, compare `.length` against `maxLength`, and
+> either return the original or `slice(0, maxLength).join('') + ellipsis`.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting. Build a tiny static-report

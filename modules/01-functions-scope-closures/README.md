@@ -27,8 +27,8 @@ fuzzy, modules 05–07 and 20 will be memorisation instead of understanding.
 ## Then
 
 [`problems.md`](./problems.md) — 11 coding problems, 23 quizzes.
-Then [`extra-problems.md`](./extra-problems.md) — 8 problems with no BFE
-equivalent, built on concept 4.
+Then [`extra-problems.md`](./extra-problems.md) — 16 problems with no BFE
+equivalent, built on concepts 3–4.
 
 ## Gate
 

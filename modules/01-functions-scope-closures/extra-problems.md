@@ -409,6 +409,318 @@ against [`./concepts/03-function-internals.md`](./concepts/03-function-internals
 
 ---
 
+### 9. Running-sum accumulator — `makeAccumulator() → (n?) => total`
+**Difficulty:** easy  ·  **Tests:** closure over a mutable accumulator, the default-parameter no-op
+
+A factory returns a function that remembers every number it has been given and
+returns the running total on each call. Calling it with no argument must leave the
+total unchanged. This is often called "currying", but it is a plain accumulator —
+there is no per-argument function chain here at all.
+
+```js
+function makeAccumulator()
+// → (n = 0) => number   // the cumulative sum so far
+```
+
+```js
+const sum = makeAccumulator()
+sum(5)   // 5
+sum(3)   // 8
+sum(4)   // 12
+sum()    // 12 — a no-arg call adds nothing
+```
+
+**Watch:**
+
+- The default `n = 0` is what makes `sum()` a no-op. Without it, one bare call adds
+  `undefined` and the total is `NaN` for the rest of the object's life.
+- The accumulator lives *per factory call*. Two `makeAccumulator()` results must not
+  share a total — the same per-invocation rule the toggle in #3 exists to teach.
+- A non-number argument coerces or poisons the total to `NaN`. Decide whether to
+  guard and say so.
+- Return the total, do not `console.log` it — the value is the contract.
+- This is not currying: do not return a function; return the number every time.
+
+> Hint: one `let total = 0` in the closure, `total += n`, `return total`. The whole
+> problem is remembering the default parameter.
+
+---
+
+### 10. Fixed-arity curried sum, terminated by count or empty call — `sum(...) → number | fn`
+**Difficulty:** easy  ·  **Tests:** accumulating args in the closure, choosing a base case
+
+Build a curried adder that accepts its numbers across any grouping of calls —
+`sum(1, 2)(3, 4)`, `sum(1)(2)(3)(4)` — and returns the total. Two termination rules
+are on the table: return once a fixed count of arguments has arrived, or (a second
+variant) return the moment it is invoked with no arguments.
+
+```js
+// variant A — known arity (e.g. 4): returns when 4 args have accumulated
+// variant B — terminate on an empty call: sum(1)(2)(3)(4)() and sum() === 0
+function sum(...args) // → number | (...more) => …
+```
+
+```js
+sum(1, 2, 3, 4)      // 10   (arity-terminated)
+sum(1)(2, 3, 4)      // 10
+sum(1, 2)(3, 4)()    // 10   (empty-call-terminated variant)
+sum()                // 0
+```
+
+**Watch:**
+
+- Two different base cases — "reached N args" vs "called with none". They cannot
+  both be live in one function without ambiguity; pick one per implementation and
+  say which.
+- Accumulate into an array in the closure and `reduce` at the end. A running number
+  cannot support the arity check.
+- The empty-call variant must return `0` for `sum()` — an empty `reduce` needs an
+  initial value or it throws a `TypeError`.
+- Each top-level `sum(...)` starts a fresh accumulator; sharing it across separate
+  chains is the classic leak.
+- The inner collector returns *itself* until the base case, then returns a number —
+  a type change the caller must expect.
+
+> Hint: `const store = [...args]` in the closure; an inner `temp(...more)` that
+> pushes into `store` and re-tests the base case, returning `temp` or the sum.
+
+---
+
+### 11. Infinite curried sum via `valueOf` — `add(1)(2)(3)… .value()`
+**Difficulty:** medium  ·  **Tests:** primitive coercion (`valueOf`), a function object carrying methods
+
+Build `add` that can be chained an unbounded number of times — `add(1)(2)(3)` — and
+yields its total when it is used in a numeric context (`+ 3`, `==`) or through an
+attached `.value()` method. There is no fixed arity; the chain ends when the result
+is coerced to a primitive.
+
+```js
+function add(...nums)
+// → a function that is itself chainable, whose valueOf() returns the running sum,
+//   and which exposes .value()
+```
+
+```js
+add(1)(2)(3).value()  // 6
+add(1)(2) + 3         // 6    — the `+` triggers valueOf for you
+add(1, 2)(3) == 6     // true — `==` coerces
+```
+
+**Watch:**
+
+- The chainable thing must be a *function* (so it stays callable) that also has a
+  `valueOf` returning the sum. When JS needs a primitive — `+`, `==`, template
+  interpolation — it calls `valueOf` automatically.
+- `.value()` is just a handle to `valueOf`; make sure it still sees the accumulator
+  (close over the array; do not rely on the receiver surviving `f.value = f.valueOf`).
+- `==` coerces so `== 6` passes; `===` never coerces, so `.value() === 6` is the
+  honest assertion to test with.
+- `console.log(add(1)(2))` prints a function, not `3`: string coercion uses
+  `toString`, not `valueOf`, unless you set both. Note the asymmetry.
+- Each call concatenates into the closure's array; independence across separate
+  chains still applies.
+
+> Hint: return a named inner `fn` that pushes args and returns itself; set
+> `fn.valueOf = () => sum.reduce((a, b) => a + b, 0)` and `fn.value = fn.valueOf`.
+
+---
+
+### 12. Classic `curry(fn)` driven by `fn.length` — `curry(fn)`
+**Difficulty:** medium  ·  **Tests:** `fn.length` arity introspection, recursive argument accumulation, `this` forwarding
+
+Write `curry(fn)` that turns an n-ary `fn` into one callable as any grouping of its
+arguments — `c(1)(2)(3)`, `c(1, 2)(3)`, `c(1, 2, 3)` — invoking `fn` the moment
+`fn.length` arguments have accumulated. This is the shape concept
+[§3.2](./concepts/03-function-internals.md) teaches; here it is yours to build blind.
+
+```js
+function curry(fn)
+// → curried(...args): ReturnType<fn> | (...more) => …
+```
+
+```js
+const join = curry((a, b, c) => `${a}_${b}_${c}`)
+join(1)(2)(3)    // "1_2_3"
+join(1, 2)(3)    // "1_2_3"
+join(1)(2, 3)    // "1_2_3"
+```
+
+**Watch:**
+
+- Arity comes from `fn.length`, which stops counting at the first default or rest
+  parameter. A variadic `fn` therefore *cannot* be curried by length — state the
+  limitation rather than pretend it works.
+- Forward `this` on every hop. A naive arrow-based helper drops the receiver, so a
+  curried method loses `this`. Use a `function` wrapper with `apply`.
+- Decide what to do with extra arguments beyond arity: pass them through (as most
+  implementations do) or slice at `fn.length`.
+- Each partial call returns a fresh collector; the accumulated args must not leak
+  between separate chains built from the same `curry(fn)`.
+- `curry(fn)(1)(2)` and a later `curry(fn)(9)` must be fully independent — no shared
+  args array at the `curry` level.
+
+> Hint: `curried(...args)` → if `args.length >= fn.length` call through, else return
+> a `this`-preserving `function (...more) { return curried.apply(this, [...args, ...more]) }`.
+
+---
+
+### 13. Memoize by argument key — `memoize(fn, resolver?)`
+**Difficulty:** medium  ·  **Tests:** cache keyed by arguments, caching falsy results, `this` forwarding
+
+Wrap a pure function so repeated calls with the same arguments return a cached
+result instead of recomputing. This is BFE 14's shape; the obvious version ships two
+of the classic bugs, so treat "make it actually correct" as the exercise.
+
+```js
+function memoize(fn, resolver)
+// → (...args) => cached ReturnType<fn>
+```
+
+```js
+const fast = memoize((n) => n * n)
+fast(9)   // computes → 81
+fast(9)   // cached  → 81
+fast(0)   // must be cached too, even though 0 is falsy
+```
+
+**Watch:**
+
+- A naive `if (cache[KEY])` guard is a *truthiness* test — a function that returns
+  `0`, `''`, `null`, or `false` recomputes forever. Use `map.has(key)`, never a
+  truthy check — which is one reason a `Map` is the right container here.
+- A plain-object cache inherits from `Object.prototype`, so a key like `'toString'`
+  collides with a method on the chain. Use a `Map`.
+- `JSON.stringify(args)` silently drops functions and `undefined`, throws on cyclic
+  input, and is order-sensitive for object keys. Offer a `resolver` for anything
+  beyond flat primitives, and know `[1]` vs `['1']` can still collide under a naive
+  `join`.
+- Forward `this` with `fn.apply(this, args)`; a bare `fn(...arguments)`
+  breaks a memoized method.
+- The cache grows for the life of the page — name it as a leak, and mention
+  `WeakMap`/LRU as the bound.
+
+> Hint: `const cache = new Map()`; build a key with the resolver (or a stringify of
+> primitives); `cache.has(key) ? cache.get(key) : (compute, set, return)`.
+
+---
+
+### 14. Curried sum with an explicit arity limit — `generateSum(limit)`
+**Difficulty:** easy  ·  **Tests:** closure over a caller-supplied arity, recursive accumulation
+
+`generateSum(limit)` returns a curried adder that keeps accepting numbers across any
+grouping until `limit` of them have arrived, then returns their sum. The arity is a
+*number you pass*, not one read from a callback — which is exactly how it differs
+from #12.
+
+```js
+function generateSum(limit)
+// → helper(...args): number | (...more) => …
+```
+
+```js
+const sum = generateSum(4)
+sum(1)(2)(3)(4)               // 10
+generateSum(2)(5)(2)         // 7
+generateSum(2)(5)(2, 3, 4)   // 7 — args past the limit are ignored
+```
+
+**Watch:**
+
+- The difference from the `fn.length` version (#12) is where arity comes from: an
+  explicit `limit` works even for a variadic target.
+- Slice to `limit` before summing, so overflowing a call (`(5)(2, 3, 4)` with limit 2)
+  does not add the extras.
+- `limit <= 0`, and a single call that already meets the limit, are the base cases to
+  test first.
+- Per-call independence again: `generateSum(2)` and `generateSum(4)` share nothing.
+- Forward `this` if the eventual target cares — a naive arrow wrapper drops it.
+
+> Hint: `helper(...args)` closes over `limit`; if `args.length >= limit`, return
+> `args.slice(0, limit).reduce((a, b) => a + b, 0)`, else return a collector that
+> recurses with the combined args.
+
+---
+
+### 15. Memoize with mixed primitive/reference args (argument trie) — `memoize(fn)`
+**Difficulty:** hard  ·  **Tests:** identity-based caching, `Map` vs `WeakMap`, per-argument tree traversal
+
+Memoize a function whose arguments mix primitives and object references, keyed by
+the exact *identity* of each argument rather than by a stringified snapshot. An
+object argument must not keep the cache alive once it is otherwise unreachable.
+
+```js
+function memoize(fn)
+// → (...args) => cached ReturnType<fn>, keyed by arg identity, nesting one level per argument
+```
+
+```js
+const f = memoize((obj, k) => obj.id * k)
+const o = { id: 3 }
+f(o, 5)          // computes → 15
+f(o, 5)          // cache hit (same reference + same k)
+f({ id: 3 }, 5)  // MISS — different object identity
+```
+
+**Watch:**
+
+- `JSON.stringify(args)` gives *value*-equality (two `{ id: 3 }` collide) and dies on
+  cyclic or function arguments. Identity-keying needs a different structure.
+- Build a trie, one level per argument: a `Map` for primitive args and a `WeakMap`
+  for object args at each node. The `WeakMap` is what lets an object argument (and
+  its cached subtree) be garbage-collected.
+- Store the result at the node reached after consuming all args, guarded by a
+  `hasResult` flag — not a truthy check, since the result may be falsy.
+- The no-argument call caches at the root node. Test it.
+- Same-content-different-reference objects are deliberately *distinct* keys — that is
+  identity caching, the opposite of the stringify approach. Know which one the
+  interviewer wants.
+- Property order (`{ a, b }` vs `{ b, a }`) is irrelevant here because nothing is ever
+  serialized — another mark in identity's favour.
+
+> Hint: each node is `{ primitives: Map, objects: WeakMap, hasResult, result }`; walk
+> `args`, descend into the right map by `typeof arg === 'object' && arg !== null`,
+> creating nodes as you go, then read/write the leaf.
+
+---
+
+### 16. Curry with placeholders — `curry(fn)` + `curry.placeholder`
+**Difficulty:** hard  ·  **Tests:** placeholder holes filled left-to-right, a `Symbol` sentinel, argument merging
+
+Extend `curry(fn)` so a caller can skip an argument position with a placeholder and
+fill it in a later call. `fn` runs only when every position up to its arity holds a
+real (non-placeholder) value. This is BFE 2's shape.
+
+```js
+function curry(fn)   // curry.placeholder is a unique Symbol
+// → curried(...args): ReturnType<fn> | (...more) => …
+```
+
+```js
+const _ = curry.placeholder
+const add = curry((a, b, c) => a + b + c)
+add(_, 2, 3)(1)        // 6
+add(1, _, 3)(2)        // 6
+add(_, _, 3)(_, 1)(3)  // 7
+```
+
+**Watch:**
+
+- Incoming real arguments fill the earliest placeholder holes first, in order. Get
+  the left-to-right fill wrong and `add(_, 2)(1)` puts `1` in the wrong slot.
+- The placeholder must be a `Symbol` (or another unique sentinel), never the string
+  `'_'`, so it can never collide with a real argument value.
+- The base case is *two* conditions: enough non-placeholder args to cover `fn.length`
+  **and** no placeholder remaining in the first `fn.length` positions.
+- Merging: walk the current args, replace each placeholder with the next incoming arg
+  when one is available, then append any leftover incoming args past the end.
+- Forward `this` — calling `func(...)` bare loses the receiver.
+- Slice to `fn.length` at the actual call so trailing extras never reach `fn`.
+
+> Hint: keep an args array containing holes; on each new call fill holes left-to-right
+> then append extras, and recurse until the first `fn.length` slots are all real.
+
+---
+
 ## Gate
 
 One sitting, blank file, no reference. Build `createGuardedLoader(fetchFn, options)` —

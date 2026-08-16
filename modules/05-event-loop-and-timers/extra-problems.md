@@ -330,6 +330,217 @@ tool, covered in [`./concepts/04-debounce-and-throttle.md`](./concepts/04-deboun
 
 ---
 
+### 7. `clearAllTimeout()` — cancel every pending `setTimeout`
+**Difficulty:** easy  ·  **Tests:** monkey-patching a host API, tracking ids without leaking
+
+BFE 28's shape, and the timeout twin of this module's own `clearAllInterval` (#1):
+wrap `setTimeout` so every id it hands out is recorded, and provide
+`clearAllTimeout()` that cancels all of them at once — even ids the calling code
+never kept a reference to.
+
+```js
+function clearAllTimeout()
+// paired with a wrapped setTimeout that records every id it issues
+```
+
+```js
+setTimeout(() => console.log('a'), 2000)
+setTimeout(() => console.log('b'), 3000)
+clearAllTimeout()
+// nothing is ever logged
+```
+
+**Watch:**
+
+- The lazy trick — allocate one fresh id and `clearTimeout` down to `1` — sweeps the
+  whole shared id space and kills timers your framework owns. The disciplined answer
+  records ids in a `Set` via a wrapped `setTimeout`. Be able to say why the sweep is
+  wrong before you write anything.
+- The wrapper must return the *real* id and forward the extra
+  `setTimeout(fn, delay, ...args)` parameters through to the callback — a naive
+  wrapper drops them.
+- Call the native `setTimeout` with `window` as its receiver; a bare detached
+  reference throws `Illegal invocation` in some engines.
+- Unlike an interval, a timeout removes itself when it fires — but its id stays in
+  your store. Either delete on fire (wrap the callback) or accept that `clearTimeout`
+  on an already-fired id is a harmless no-op. Know which you chose.
+- Do not use a bare global `timeoutIds` array (the tempting first cut) — it is
+  trivially clobbered. Keep the store in a closure or a namespaced object.
+- Snapshot before iterating if a cleared callback could schedule new timers; a second
+  call on an empty store must be a no-op.
+
+> Hint: the same shape as `clearAllInterval` (#1) — wrap `setTimeout`, push ids into a
+> `Set`, drain the set in `clearAllTimeout`. The only twist is deciding *when* an
+> entry leaves the set.
+
+---
+
+### 8. Throttle with `leading` and `trailing` options — `throttle(fn, wait, opts)`
+**Difficulty:** medium  ·  **Tests:** cooldown windows, edge options, latest-args trailing
+
+The time-based throttle from [concept 4](./concepts/04-debounce-and-throttle.md) §4.5,
+built blind: cap `fn` to once per `wait`, with `leading`/`trailing` flags controlling
+whether the first call fires immediately and whether a final call fires when the
+window closes.
+
+```js
+function throttle(fn, wait, option = { leading: true, trailing: true })
+// → throttled(...args)
+```
+
+```js
+// wait = 100, calls at 0, 50, 90, 300
+// { leading: true,  trailing: true  } → 0, 100, 300
+// { leading: true,  trailing: false } → 0, 300
+// { leading: false, trailing: true  } → 100, 400
+// { leading: false, trailing: false } → never
+```
+
+**Watch:**
+
+- `{ leading: false, trailing: false }` disables the function entirely — that is the
+  correct reading of the options, not a bug. Say it out loud.
+- With `leading: false`, the first call must become the *trailing* call of the first
+  window — store its args instead of invoking now.
+- Trailing fires the most recent dropped call's args, and each trailing invocation
+  must re-arm a fresh cooldown, or a call 1ms later fires immediately and breaks the
+  rate guarantee.
+- Preserve `this` and arguments; use a `function` wrapper, never an arrow.
+- Watch for the classic `trialing` typo: a misspelled option key silently reads
+  `undefined` (falsy) and quietly disables trailing. Destructure the real names once.
+- Throttle shares the option shape with debounce but its defaults are
+  `{ leading: true, trailing: true }` — do not copy debounce's defaults.
+
+> Hint: a `timerId` guard plus a `lastArgs` slot; on an idle call fire (if leading) or
+> stash (if not) and start the cooldown; the cooldown callback fires the stashed
+> trailing call and re-arms itself.
+>
+> Pitfall: the trailing call runs later from inside the timer, so stashing only the
+> pending `args` and not the receiver makes it fire with the wrong `this` — capture the
+> call-site receiver alongside the args (e.g. `{ args, thisArg }`) and apply both.
+
+---
+
+### 9. Basic debounce — `debounce(fn, delay)`
+**Difficulty:** easy  ·  **Tests:** `clearTimeout` + `setTimeout`, `this`/args forwarding
+
+Collapse a burst of calls into a single invocation that runs only after `delay` has
+passed with no new call — the trailing edge only. BFE 6's shape; the seven lines all
+matter.
+
+```js
+function debounce(fn, delay)
+// → debounced(...args)
+```
+
+```js
+const save = debounce(persist, 300)
+save('a'); save('b'); save('c')
+// only persist('c') runs, ~300ms after the last call
+```
+
+**Watch:**
+
+- `clearTimeout` unconditionally on every call, then schedule anew.
+  `clearTimeout(null)` is a no-op, so there is no guard to write.
+- The invocation carries the *last* call's arguments, not the first — capture args
+  freshly on each call.
+- Use a `function` wrapper so `obj.debounced()` forwards the receiver, and an arrow
+  *inside* `setTimeout` so it inherits that `this`. `fn.apply(this, args)`, never
+  `fn(...args)`.
+- The debounced function has usually not run when it returns, so it has no result to
+  give. Return `undefined` and document it, or return the last result — do not invent
+  one.
+- In React, calling `debounce(...)` inside render makes a brand-new empty timer every
+  render, so nothing is ever debounced. A naive global-handler example hides
+  this; memoize the debounced function.
+
+> Hint: one `timer` in the closure — `clearTimeout(timer); timer = setTimeout(() => fn.apply(this, args), delay)`.
+
+---
+
+### 10. Basic throttle — `throttle(fn, limit)`
+**Difficulty:** easy  ·  **Tests:** leading-edge invoke plus trailing catch-up, timestamp bookkeeping
+
+Cap `fn` to at most once per `limit` ms: fire immediately on the first call, drop
+calls during the cooldown, and fire once more at the end for the last dropped call.
+BFE 4's shape.
+
+```js
+function throttle(fn, limit)
+// → throttled(...args)
+```
+
+```js
+const onScroll = throttle(update, 100)
+// calls at 0, 50, 90 → update@0 (leading), then update@~100 (trailing, with 90's args)
+```
+
+**Watch:**
+
+- The classic `lastRan` / `lastFunc` timestamp pattern schedules the trailing call
+  for `limit - (now - lastRan)` and re-checks the elapsed time inside the timer —
+  trace it once so you can defend the arithmetic, especially the double `Date.now()`.
+- Preserve `this` and arguments into *both* the leading and the trailing invocation.
+- A trailing call must update `lastRan`, so the next window is measured from when it
+  actually ran, not from the original leading edge — otherwise two invocations can
+  land closer than `limit`.
+- Contrast with debounce: throttle guarantees a call at least once per `limit` while
+  calls keep coming; debounce may never fire if the calls never stop.
+- Returns `undefined` for dropped calls — never decorate a function whose return
+  value is consumed.
+
+> Hint: remember `lastRan` (the timestamp of the last real invocation) and a single
+> trailing timer; on each call either fire now (first time, or cooldown elapsed) or
+> re-arm the trailing timer for the remaining wait.
+
+---
+
+### 11. Debounce with `leading` and `trailing` options — `debounce(fn, delay, opts)`
+**Difficulty:** medium  ·  **Tests:** the lone-call-fires-once edge, both-edge coordination
+
+Debounce with `leading`/`trailing` flags: leading fires on the first call of a burst,
+trailing fires after the quiet period, and — the whole point — a single isolated call
+with both edges enabled must fire *exactly once*, not twice. BFE 7's shape, and
+concept 4 §4.3.
+
+```js
+function debounce(fn, delay, option = { leading: true, trailing: true })
+// → debounced(...args)
+```
+
+```js
+// both edges on:
+//   burst A, B, C → fn(A) leading, fn(C) trailing   (two invocations)
+//   lone call D   → fn(D) once                        (NOT twice)
+```
+
+**Watch:**
+
+- The lone-call case is the trap: with both edges on, one call means one invocation.
+  Firing leading and then trailing for the same solitary call is the classic wrong
+  answer.
+- One common version solves it by remembering whether the *last* call was the leading one and
+  suppressing trailing when so — it works, but it is fragile. The robust pattern
+  consumes a `lastArgs` slot on the leading edge, so the trailing timer finds nothing
+  left to fire.
+- Know all four combinations: `{ leading: false, trailing: false }` means the function
+  never runs; both-on over a burst of ≥2 fires twice.
+- Preserve `this` and arguments; the trailing call uses the most recent args.
+- A naive version omits `cancel` / `flush` and does not preserve arity or name — production
+  debounce needs `cancel()` for React effect cleanup, so a stale call cannot fire
+  after the component unmounts.
+
+> Hint: keep `timer` and a `lastArgs` slot; invoke on the leading edge only when idle
+> and consume `lastArgs`; in the trailing timer fire only if `trailing && lastArgs`
+> still holds a pending call.
+>
+> Pitfall: the trailing call must use the most recent *receiver*, not just the most
+> recent args — capturing a single `this` at scheduling time drops a later overriding
+> call's receiver, so track `lastThis` alongside `lastArgs`.
+
+---
+
 ## Gate
 
 One sitting, blank file, no reference. Build a **rehearsal timer** — a countdown

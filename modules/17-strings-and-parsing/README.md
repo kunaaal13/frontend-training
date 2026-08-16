@@ -53,9 +53,11 @@ Two ideas here pay rent for the rest of your career:
 
 [`problems.md`](./problems.md) — 22 coding problems, 3 quizzes.
 
-[`extra-problems.md`](./extra-problems.md) — 8 more that BFE does not cover: HTML
+[`extra-problems.md`](./extra-problems.md) — 13 more that BFE does not cover: HTML
 entity encoding, an HTML-to-JSON parser, a glob matcher written without regex, LCS
-diffing, a block template engine, a CSV parser, a boolean query AST, and word wrap.
+diffing, a block template engine, a CSV parser, a boolean query AST, and word wrap;
+then five more — style-range HTML encoding, keyword
+highlighting, a JSON-tree-to-HTML renderer, a 12-to-24-hour clock, and truncation.
 
 ## Gate
 

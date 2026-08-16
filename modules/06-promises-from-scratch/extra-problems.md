@@ -343,6 +343,261 @@ problem is the pending-but-resolved case; go and write that test first.
 
 ---
 
+### 7. `Promise.all` polyfill — `function promiseAll(iterable): Promise<T[]>`
+**Difficulty:** medium  ·  **Tests:** parallel aggregation, index-order results, first-rejection semantics, the empty case
+
+Reimplement the static combinator: given an iterable of values and promises,
+return one promise that fulfils with an array of every result in **input order**
+once all of them fulfil, or rejects with the reason of the first that rejects.
+
+```js
+function promiseAll(iterable)
+// → Promise<Array<T>>
+```
+
+```js
+const task = (ms, v, fail) => new Promise((res, rej) =>
+  setTimeout(() => (fail ? rej(v) : res(v)), ms))
+
+await promiseAll([task(30, 'a'), task(10, 'b'), 3])   // → ['a', 'b', 3]
+await promiseAll([task(30, 'a'), task(10, 'x', true)]) // → rejects with 'x'
+await promiseAll([])                                   // → [] immediately
+```
+
+**Watch:**
+
+- The empty iterable resolves to `[]` **now**, not never. The count-based
+  reference hangs forever because its `forEach` body never runs and the resolve
+  condition is never reached — the single most common bug in this problem.
+- Wrap every element in `this.resolve(...)` (or `Promise.resolve`) before calling
+  `.then`. The input may hold non-promise values (`3` above) and foreign
+  thenables, and a naive version that calls `.then` directly on each element throws
+  on the first plain value.
+- Write results **by index**, and track a completed **counter** — do not use
+  `results.length === iterable.length`, because assigning a later index first
+  makes `length` jump past the holes and resolve early.
+- First rejection wins and later settlements are ignored — which the returned
+  promise's own settle guard gives you for free once you stop re-implementing it.
+- Subclass-safe and iterable-safe: build with `new this(...)` and accept any
+  iterable, materialising it once so a generator is not consumed twice.
+
+> Hint: one counter, one results array indexed by position, and `Promise.resolve`
+> around each item; resolve `[]` up front when the materialised input is empty.
+
+---
+
+### 8. `Promise.race` polyfill — `function promiseRace(iterable): Promise<T>`
+**Difficulty:** easy  ·  **Tests:** first-settlement-wins, and that losers are never cancelled
+
+Return a promise that adopts the state of whichever input **settles first** —
+fulfils with its value or rejects with its reason. The first to *settle* wins,
+not the first to fulfil.
+
+```js
+function promiseRace(iterable)
+// → Promise<T>
+```
+
+```js
+const at = (ms, v, fail) => new Promise((res, rej) =>
+  setTimeout(() => (fail ? rej(v) : res(v)), ms))
+
+await promiseRace([at(50, 'slow'), at(10, 'fast')])        // → 'fast'
+await promiseRace([at(50, 'slow'), at(10, 'boom', true)])  // → rejects 'boom'
+```
+
+**Watch:**
+
+- The empty iterable stays **pending forever** — that is the correct native
+  behaviour, so do *not* "fix" it by resolving. Contrast with `any`/`all`, which
+  settle synchronously on empty.
+- `Promise.resolve` each element so plain values and thenables race too; a plain
+  value wins the race immediately on the next microtask.
+- Attach `then(resolve, reject)` to every entry; the settle guard means only the
+  first to fire matters and the rest are silent no-ops. A trailing `.catch` after
+  `then(resolve, reject)` is redundant, not required.
+- Race does not cancel the losers — they keep running and may still perform side
+  effects. This is exactly the timeout caveat from problem 3 above and
+  [`concepts/04-promise-utilities.md`](./concepts/04-promise-utilities.md) §4.4.
+
+> Hint: a single `new` promise whose executor loops the (materialised) input and
+> hangs `then(resolve, reject)` off each `Promise.resolve(item)`.
+
+---
+
+### 9. `Promise.any` polyfill — `function promiseAny(iterable): Promise<T>`
+**Difficulty:** medium  ·  **Tests:** first-fulfilment-wins, and `AggregateError` when all reject
+
+The mirror of `all`: fulfil as soon as **any** input fulfils, and only reject
+once **every** input has rejected — and reject with the right error type.
+
+```js
+function promiseAny(iterable)
+// → Promise<T>
+```
+
+```js
+const at = (ms, v, fail) => new Promise((res, rej) =>
+  setTimeout(() => (fail ? rej(v) : res(v)), ms))
+
+await promiseAny([at(30, 'a', true), at(10, 'b')])   // → 'b'
+await promiseAny([at(10, 'x', true), at(20, 'y', true)]).catch(e => e)
+// → AggregateError; e.errors === ['x', 'y']
+await promiseAny([]).catch(e => e)                   // → AggregateError immediately
+```
+
+**Watch:**
+
+- Reject with an **`AggregateError`**, not a bare array. A naive version rejects
+  with a plain `Array` of reasons, which loses the type a caller branches on and
+  the `.errors` property the spec guarantees. `new AggregateError(errors, 'All promises were rejected')`.
+- The empty iterable **rejects immediately** with an `AggregateError` whose
+  `errors` is `[]`. The count-based reference never reaches its reject branch on
+  empty and hangs — the same latent bug as `all`, but here it hides a rejection.
+- Collect reasons **by index** so `errors` preserves input order, and reject only
+  when the rejected counter reaches the input length.
+- A single fulfilment resolves the whole thing; later fulfilments and rejections
+  are ignored by the settle guard.
+- `Promise.resolve` each element; subclass-safe via `new this(...)`.
+
+> Hint: a rejected-counter plus an indexed `errors` array; resolve on the first
+> `then` success, and reject with `new AggregateError(errors)` only when the
+> counter equals the (materialised) length.
+
+---
+
+### 10. `Promise.prototype.finally` polyfill — `finally(onFinally): Promise<T>`
+**Difficulty:** medium  ·  **Tests:** value/reason pass-through versus the callback's own outcome
+
+Add a `finally` that runs a side-effecting callback on **both** settlement paths,
+receives no argument, and by default forwards the original value or reason
+untouched — but still lets the callback override the outcome if it throws or
+returns a rejecting promise.
+
+```js
+Promise.prototype.finally = function (onFinally) { /* … */ }
+// → Promise<T>
+```
+
+```js
+Promise.resolve(2).finally(() => {}).then(v => v)          // → 2, not undefined
+Promise.reject(3).finally(() => {}).catch(e => e)          // → 3
+Promise.reject(1).finally(() => delay(50)).catch(e => e)   // → 1, but only after 50ms
+Promise.resolve(1).finally(() => { throw 'x' }).catch(e => e) // → 'x'
+```
+
+**Watch:**
+
+- `finally` is **transparent by default**: it neither receives nor changes the
+  settled value — unlike `then(fn, fn)`, which swallows the value and resolves
+  with `undefined`. That difference is the whole point of the problem.
+- But it is **not fully transparent**: if `onFinally` throws or returns a
+  rejecting promise, that outcome wins. So route through
+  `then(v => P.resolve(onFinally()).then(() => v), e => P.resolve(onFinally()).then(() => { throw e }))`.
+- **Wait for a thenable returned by the callback** before passing the original
+  through — `Promise.resolve(onFinally())` adopts it, which is why the third
+  example is delayed by 50ms.
+- Build the follow-on promises with `this.constructor` (fall back to `Promise`)
+  so a subclass stays a subclass.
+- A non-callable `onFinally` should pass through rather than throw — forwarding it
+  as `this.then(onFinally, onFinally)` matches the native lenient behaviour.
+
+> Hint: two arms of one `then`; each arm calls `onFinally`, wraps the result in
+> `Promise.resolve`, and only *then* re-emits the original value or re-throws the
+> original reason.
+
+---
+
+### 11. `Promise.allSettled` polyfill — `function allSettled(iterable): Promise<Descriptor[]>`
+**Difficulty:** easy  ·  **Tests:** the never-reject combinator and its exact result shape
+
+Return a promise that waits for **every** input to settle and never rejects,
+fulfilling with one descriptor per input in order: `{ status: 'fulfilled', value }`
+or `{ status: 'rejected', reason }`.
+
+```js
+function allSettled(iterable)
+// → Promise<Array<{ status, value? , reason? }>>
+```
+
+```js
+await allSettled([Promise.resolve(1), Promise.reject('e'), 5])
+// → [
+//   { status: 'fulfilled', value: 1 },
+//   { status: 'rejected', reason: 'e' },
+//   { status: 'fulfilled', value: 5 },
+// ]
+await allSettled([])   // → []
+```
+
+**Watch:**
+
+- The whole promise **never rejects** — every input, success or failure, becomes a
+  fulfilment descriptor. The clean implementation maps each element to a promise
+  that *cannot* reject, then hands the lot to your `all`.
+- The property names are load-bearing: `status` is exactly `'fulfilled'` /
+  `'rejected'`, the success key is `value`, the failure key is `reason`. Do not
+  emit `error` or `val`.
+- Order is preserved (it rides on `all`'s index handling), and the empty iterable
+  resolves to `[]`.
+- `Promise.resolve` each element first so plain values and thenables settle too.
+
+> Hint: `iterable.map(p => Promise.resolve(p).then(v => ({status:'fulfilled', value:v}), r => ({status:'rejected', reason:r})))`, then `Promise.all` it.
+
+---
+
+### 12. Build a Promise from scratch — `class MyPromise { then; catch; finally }`
+**Difficulty:** hard  ·  **Tests:** the three-state machine, `then` chaining, and microtask delivery
+
+Implement a promise from an empty file: a `MyPromise(executor)` with `then`,
+`catch`, and `finally` that runs the executor synchronously, holds a state plus a
+value plus a reaction list, and notifies subscribers asynchronously. This is the
+machine every polyfill above sits on, condensed into one interview.
+
+```js
+class MyPromise {
+  constructor(executor) {}
+  then(onFulfilled, onRejected) {}
+  catch(onRejected) {}
+  finally(onFinally) {}
+}
+```
+
+```js
+new MyPromise((resolve) => setTimeout(() => resolve('hello'), 10))
+  .then(v => v + '!')
+  .then(v => console.log(v))          // → 'hello!'
+new MyPromise((_, reject) => reject('e'))
+  .catch(e => e).finally(() => console.log('done'))  // logs 'done'
+```
+
+**Watch:**
+
+- Three states, **one irreversible transition**. `resolve` and `reject` share a
+  single already-settled flag so only the first call counts — the settle guard of
+  problem 6 above.
+- `then` must return a **new** promise, and the handler's return value is fed
+  through the resolution procedure — so returning a thenable *adopts* it rather
+  than storing it. This is what makes the two `.then`s above chain.
+- Reactions are delivered on the **microtask queue**, never synchronously — even
+  when the promise is already settled at the time `then` is called. Queue the
+  stored reactions on settle, and queue immediately for late subscribers.
+- A handler that is not a function must pass the value (or reason) through, which
+  is what lets a bare `.catch` sit mid-chain and how `then(undefined, onRejected)`
+  becomes `catch`.
+- The executor throwing synchronously rejects the promise; `finally` forwards the
+  settled value (see problem 10 above).
+- The observer-list approach here is the same machine
+  [`concepts/02-building-a-promise.md`](./concepts/02-building-a-promise.md)
+  builds to Promises/A+ compliance — treat that as the full-fidelity version and
+  the module gate as the acceptance test.
+
+> Hint: state + value + a `handlers` array; `then` pushes a reaction and returns a
+> new `MyPromise`; on settle, and again for late `then` calls, flush reactions
+> through `queueMicrotask`.
+
+---
+
 ## Gate
 
 One sitting, blank file, no reference. Extend the `MyPromise` you built for the

@@ -396,6 +396,211 @@ with a newly computed delay. No second timer anywhere.
 
 ---
 
+### 8. Aggregate a form's input values into a nested object
+**Difficulty:** medium  ·  **Tests:** reading form controls, building nested objects from dotted `name` paths (`_.set`)
+
+Read every input under a form and fold their values into a nested object, where
+each control's `name` is a dot-path (`a.b.d`) that says where its value belongs.
+
+```js
+function aggregateValues(form) {}   // form: HTMLFormElement or its id
+// → a nested plain object keyed by the dotted `name` paths
+```
+
+```js
+// <form id="parent"><input name="a.c" value="1"><input name="a.b.d" value="2"><input name="a.b.e" value="3"></form>
+aggregateValues('parent')
+// { a: { c: '1', b: { d: '2', e: '3' } } }
+```
+
+**Watch:**
+
+- This is `_.set` (module 09, concept 03) driven by the DOM: split each `name` on
+  `.`, walk/create the intermediates, assign at the leaf. The classic bug is a
+  `reduce` whose callback mutates `prev` but **forgets to `return prev`** — the
+  next iteration then gets `undefined`.
+- Do not select only `input[type="text"]`. A real form has checkboxes
+  (`.checked`), radios (only the checked one contributes), `<select>`
+  (`selectedOptions` when `multiple`), `<textarea>`, and typeless inputs. `new
+  FormData(form)` enumerates exactly the successful controls with their names and
+  values — reach for it before hand-rolling a query.
+- **Path collisions.** `name="a"` and `name="a.b"` in one form conflict: one wants
+  `a` to be a string, the other an object. Decide (last-wins, throw, array-merge)
+  instead of overwriting a half-built branch with a leaf.
+- **Prototype pollution.** A crafted `name="__proto__.polluted"` walks onto
+  `Object.prototype`. Guard `__proto__`/`constructor`/`prototype`, or build onto
+  `Object.create(null)`.
+- Resolve the form safely: `document.getElementById(id)` (or `CSS.escape` the id)
+  — `querySelector('#' + id)` throws on ids with special characters.
+- Repeated names (a multi-select, or several checkboxes sharing a name) should
+  collect into an array, not clobber — `FormData#getAll` gives you that.
+- Values off the DOM are always **strings**; coercing to numbers/booleans/dates is
+  your problem if you need it.
+
+> Hint: `[...new FormData(form)]` yields `[name, value]` pairs; then it is one
+> `reduce` that is exactly `_.set(acc, name.split('.'), value)` with a `__proto__`
+> guard. Keep "read the DOM" and "build the object" as separate halves.
+
+---
+
+### 9. A custom `document.myCookie` with `max-age`
+**Difficulty:** medium  ·  **Tests:** `Object.defineProperty` accessors on `document`, lazy expiry, string (de)serialisation
+
+Re-create the essential `document.cookie` behaviour on a custom property:
+assigning `"key=value"` (optionally `;max-age=<seconds>`) stores one cookie, and
+reading returns every still-live cookie as a `"k=v; k=v"` string, dropping any
+that have expired.
+
+```js
+function useCustomCookie() {}   // installs the document.myCookie accessor
+// document.myCookie = "user=alex;max-age=1"
+// document.myCookie  → "theme=dark; user=alex"  (until it expires)
+```
+
+```js
+useCustomCookie()
+document.myCookie = 'theme=dark'
+document.myCookie = 'user=alex;max-age=1'
+document.myCookie                 // "theme=dark; user=alex"
+// 1.5s later:
+document.myCookie                 // "theme=dark"   — user expired
+```
+
+**Watch:**
+
+- `Object.defineProperty(document, 'myCookie', { get, set, configurable: true })`.
+  Model it like the native one: the setter **adds/updates a single cookie**, it
+  does not replace the whole jar; reading returns all of them joined.
+- **Expire lazily, on read.** Store `{ value, expires }` in a `Map` and, in the
+  getter, skip-and-delete entries whose `expires <= Date.now()`. A cookie with no
+  `max-age` is a session cookie: leave `expires` undefined and rely on
+  `undefined <= now` being `false` (state that you relied on it).
+- `max-age` is in **seconds** → `Date.now() + seconds * 1000`. `max-age=0` or
+  negative deletes immediately, matching the real attribute.
+- Deleting inside a `for…of` over the same `Map` is legal (the iterator tolerates
+  removing the current entry) — but say so, because it looks unsafe.
+- Real cookie values are URL-encoded; a `;` or `=` in a value corrupts the jar
+  unless you `encodeURIComponent`. A naive version stores raw.
+- Parse the assignment by splitting on `;` (name=value plus options), trimming
+  each piece, and splitting each on the **first** `=` only (a value may contain
+  `=`).
+- This is a teaching model: no `path`, `domain`, `Secure`, `HttpOnly`, or
+  `SameSite`. Concept [3. Browser Storage and Navigation](./concepts/03-browser-storage-and-navigation.md)
+  covers those and why `HttpOnly` cookies are invisible to JS by design.
+
+> Hint: one closure holding a `Map`, an `Object.defineProperty` accessor pair, and
+> a `parse(str)` helper. All the correctness is in the getter deleting expired
+> entries before it joins.
+
+---
+
+### 10. `localStorage` with a TTL
+**Difficulty:** easy  ·  **Tests:** wrapping storage with an expiry envelope, lazy eviction, parse safety
+
+`localStorage` never expires entries. Wrap it so `setItem(key, value, maxAgeMs)`
+stamps an expiry and `getItem(key)` returns the value only while it is live —
+evicting it and returning `null` once it is stale.
+
+```js
+const myLocalStorage = {
+  setItem(key, value, maxAgeMs) {},   // default TTL if omitted
+  getItem(key) {},                    // → value | null
+}
+```
+
+```js
+myLocalStorage.setItem('foo', 'bar', 1000)
+myLocalStorage.getItem('foo')        // 'bar'
+// 1.5s later:
+myLocalStorage.getItem('foo')        // null  — expired, and removed from storage
+```
+
+**Watch:**
+
+- Store an **envelope**: `JSON.stringify({ data, expireTime })` where
+  `expireTime = Date.now() + maxAgeMs`. On read, parse, compare
+  `expireTime <= Date.now()`, and `removeItem` + return `null` if stale (lazy
+  eviction — no timers to leak).
+- Pin down the default TTL and get the arithmetic right. It is an easy value to get
+  wrong — `30*24*60*60*1000` (30 days) and `30*60*60*1000` (~30 **hours**) are trivial
+  to confuse. Write the number you mean and test it.
+- **`JSON.parse` can throw.** The key may hold a plain string written by ordinary
+  `localStorage.setItem`, or corrupt data from another app version. Wrap the
+  parse; treat a non-envelope as absent.
+- A missing key → `null`. A legitimately stored `null` / `0` / `''` must survive —
+  test the envelope's `data`, don't truthiness-check the whole parsed object.
+- No-TTL (session-length) support: decide whether an omitted `maxAgeMs` means "use
+  the default" or "never expire", and whether `maxAgeMs = 0` deletes. A naive version
+  conflates them.
+- Only JSON-serialisable values round-trip — `undefined`, functions, `Map`, and
+  cycles do not.
+- `setItem` can throw `QuotaExceededError` (and throws for *any* write in Safari
+  private mode) — catch it. Add `removeItem`/`clear` passthroughs, or callers mix
+  the wrapped and raw APIs and desync.
+- This is the read-side twin of concept 3's storage section; the cross-tab
+  `storage`-event sync in #2 is the orthogonal concern (notification, not expiry).
+
+> Hint: two methods over `window.localStorage`, an `{ data, expireTime }`
+> envelope, a `try/catch` around `JSON.parse`, and lazy eviction on read. No
+> `setTimeout` anywhere.
+
+---
+
+### 11. Share data between two browser windows
+**Difficulty:** medium  ·  **Tests:** `window.open`/`opener`, `postMessage`, origin checks, the `message` event
+
+A page opens a second window (the SSO-popup pattern) and the two exchange
+messages: the opener sends into the popup, the popup posts a result back and
+closes itself, and the opener reacts. Wire it with `window.open`,
+`window.opener`, and `postMessage` — no shared storage.
+
+```js
+const child = window.open(url, '_blank')            // opener keeps the handle
+child.postMessage(payload, targetOrigin)            // opener → popup
+window.opener.postMessage(result, targetOrigin)     // popup → opener
+window.addEventListener('message', (e) => { /* e.data, e.origin, e.source */ })
+```
+
+```js
+// home.js
+const login = window.open('/login', '_blank')
+sendBtn.onclick = () => login.postMessage({ type: 'ping' }, location.origin)
+// login.js (after auth)
+window.opener.postMessage({ type: 'done', token }, location.origin)
+setTimeout(() => window.close(), 0)
+```
+
+**Watch:**
+
+- **Never post to `"*"` and never trust an unchecked message.** Send with a
+  specific `targetOrigin` (`location.origin`, or the exact partner origin), and in
+  the handler verify `event.origin` against an allowlist before touching
+  `event.data`. A naive version does both wrong (`"*"` + no origin check) — that is a
+  cross-origin data leak / injection, and it is the whole point of the question.
+- `window.opener` can be `null`: opened directly, opened with
+  `rel="noopener"`/`noreferrer`, or severed by `Cross-Origin-Opener-Policy`. The
+  handle from `window.open` is `null` if a popup blocker fired. Guard both before
+  calling `.postMessage`.
+- `postMessage` is fire-and-forget with **no delivery guarantee**: post to the
+  popup before it has loaded and registered its listener and the message is lost.
+  Have the popup announce "ready" first, or post on its `load`.
+- A closed/navigated window handle no-ops or throws — check `child.closed`.
+- Same-origin windows *can* touch each other directly (`opener.someFn`), but that
+  couples them and breaks the instant the popup is cross-origin. `postMessage` is
+  the boundary-safe channel and the only one that survives cross-origin.
+- For tabs with **no opener relationship** (independent tabs of your app), this
+  pattern does not apply — reach for `BroadcastChannel` (concept 04) or the
+  `storage` event (#2). Name which channel fits which topology.
+- Structured-clone rules apply to `event.data`: functions and DOM nodes cannot
+  cross; a cyclic object *can* (unlike JSON).
+
+> Hint: keep the child handle from `window.open`, add one `message` listener that
+> early-returns unless `event.origin` is trusted, and always pass a concrete
+> `targetOrigin`. The demo is two pages sharing one script that branches on
+> `window.opener` being present.
+
+---
+
 ## Gate
 
 From a blank file, no reference, one sitting:

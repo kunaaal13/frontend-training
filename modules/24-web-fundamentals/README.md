@@ -72,10 +72,11 @@ outright.
 [`problems.md`](./problems.md) — all 173 questions, grouped by theme, with a note
 on why each group matters and where its answers live.
 
-[`extra-problems.md`](./extra-problems.md) — 56 more questions the BFE list does
+[`extra-problems.md`](./extra-problems.md) — 57 more questions the BFE list does
 not cover, written for this repo: rendering and the critical path, the JavaScript
 engine and runtime, modern platform APIs, build and delivery, testing and quality,
-and accessibility. Same method, two a day, and they add about four weeks.
+accessibility, and performance measurement. Same method, two a day, and they add
+about four weeks.
 
 ## Gate
 
